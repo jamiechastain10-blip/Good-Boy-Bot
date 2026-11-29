@@ -189,7 +189,17 @@ impl BotNews<'_> {
     pub fn started(&self, version: &str, changelog: &str, modules: &[(&str, &str)], now: i64) -> Vec<Action> {
         let mut out = Vec::new();
         let d = self.data();
-        match d.get("lastVersion").and_then(|v| v.as_str().map(str::to_string)) {
+        // No version remembered yet: bot news was set up since the bot last started (it only looks at start), so the
+        // version it is starting now is news when an admin channel is waiting for it. Otherwise this is a first run,
+        // which only remembers where things are, as in Good Boy 3.
+        let remembered = d.get("lastVersion").and_then(|v| v.as_str().map(str::to_string));
+        let remembered = match remembered {
+            None if self.channel("adminChannel").is_some() || self.channel("announceChannel").is_some() => {
+                sections(changelog).into_iter().map(|(v, _)| v).filter(|v| newer(v, version).is_lt()).max_by(|a, b| newer(a, b)).or(Some("0.0.0".into()))
+            }
+            other => other,
+        };
+        match remembered {
             None => d.set("lastVersion", &json!(version)),
             Some(last) if newer(version, &last).is_gt() => {
                 d.set("lastVersion", &json!(version)); // before posting: a failed post must not repeat on every restart

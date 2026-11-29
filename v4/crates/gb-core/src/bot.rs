@@ -1266,7 +1266,11 @@ impl Bot {
         crate::info::mark_started(now);
         let modules: Vec<(&str, &str)> = MODULES.iter().map(|m| (m.id, m.about)).collect();
         let all = self.db.get().guilds().unwrap_or_default();
-        all.into_iter().filter(|g| self.on(&g.id, botnews::MODULE))
+        // a server with bot news on, or one that picked a bot news channel and never switched the module either way
+        // (setting the channel on the dashboard does not switch the module on by itself)
+        let wants_news = |g: &str| self.on(g, botnews::MODULE) || (!self.db.get().module_states(g).unwrap_or_default().iter().any(|m| m.module == botnews::MODULE)
+            && ["adminChannel", "announceChannel"].iter().any(|k| self.settings.text(g, botnews::MODULE, k).is_some_and(|c| !c.is_empty())));
+        all.into_iter().filter(|g| wants_news(&g.id))
             .flat_map(|g| self.botnews(&g.id).started(botnews::VERSION, botnews::CHANGELOG, &modules, now).into_iter().map(move |a| (g.id.clone(), a)).collect::<Vec<_>>())
             .collect()
     }

@@ -3,6 +3,12 @@
 The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
 
 ## 4.1.1
+<!-- members -->
+a few fixes 🛠️ /rank shows your level card again, /whatsnew and /about work again, and the old copies of commands that did nothing are gone from the command list. on your phone the dashboard uses the whole screen again
+<!-- /members -->
+
+**Bot news posts updates again.** Bot news only looks for a new version when the bot starts. If it was set up while the bot was running (turned on, or its channel picked), the next start had no version on record, so it noted the new version quietly and posted nothing. That is why 4.1.0 did not show up in admin channels. Now, when a bot news channel is set and no version is on record, the version that is starting is posted. Picking a bot news channel on the dashboard is also enough to get news, unless the module was switched off on purpose.
+
 **The phone and web dashboard use the whole screen again.** On a phone, opening a section of the menu made it stand up as a column inside the bottom bar, which pushed every page into the top half of the screen. The menu now stays one row along the bottom and pages use the full height. The computer layout is unchanged.
 
 **`/migrate` is back: move from other bots without setting everything up again.** `/migrate scan` (admins) reads what Carl-bot, MEE6, Dyno, YAGPDB, Statbot, TTS Bot, Lawliet, Arcane, Tatsu or ProBot left in the server (up to 1,000 messages per channel) and lists what it can bring over: reaction-role messages (Good Boy answers the same reactions), button and dropdown role menus (replaced by a Good Boy menu in the same place), log channels, the starboard, welcome and goodbye messages, roles given on join, counter channels, custom commands members used, the ban list (copied into the moderation history) and MEE6 levels from its public leaderboard (nobody goes down). It also shows which commands members used and what to use in Good Boy instead. Nothing changes until you pick what to bring over or press **Bring everything over**. `/migrate tags` takes custom commands pasted in: a name on the first line, the reply under it, and `---` between them.

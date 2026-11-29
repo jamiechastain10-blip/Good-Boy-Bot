@@ -1927,8 +1927,10 @@ fn bot_news_like_good_boy_3() {
     bot.settings.set(G, "botnews", "announceChannel", &json!("800000000000000092")).unwrap();
     let news = BotNews { db: &bot.db, settings: &bot.settings, guild: G };
     let mods = [("levels", "Levels")];
-    // the first start only remembers; an update later posts its notes and a draft for members
-    assert!(news.started("4.0.0", log, &mods, NOW).is_empty());
+    // the first start with bot news set up posts that version once (4.1.1: set up while running used to stay quiet);
+    // an update later posts its notes and a draft for members
+    let first = news.started("4.0.0", log, &mods, NOW);
+    assert!(matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("🆙 Good Boy updated to 4.0.0")), "{first:?}");
     let out = news.started("4.0.1", log, &[("levels", "Levels"), ("clips", "Clips channel")], NOW);
     let says: Vec<String> = out.iter().map(|a| match a { Action::Send { channel, card, .. } => format!("{channel} {} {}", card.title.clone().unwrap_or_default(), card.lines.join(" ")), other => format!("{other:?}") }).collect();
     assert!(says[0].starts_with("800000000000000091 🆙 Good Boy updated to 4.0.1 __**Big one**__"), "{says:?}");
