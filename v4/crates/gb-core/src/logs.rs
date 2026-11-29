@@ -20,8 +20,55 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "logs", about: "(Admi
         Opt { name: "nicknames", about: "Nickname changes", takes: Takes::YesNo, required: false },
         Opt { name: "voice", about: "Voice joins, leaves and moves", takes: Takes::YesNo, required: false },
     ] },
+    Sub { name: "send", about: "Send one kind of log to its own channel (empty channel = back to the mod or server log)", options: &[
+        Opt { name: "log", about: "Which log", takes: Takes::Choice(KIND_CHOICES), required: true },
+        Opt { name: "channel", about: "Where it goes (empty = back to the usual log)", takes: Takes::Channel, required: false },
+    ] },
     Sub { name: "off", about: "Stop logging", options: &[Opt { name: "which", about: "Which log", takes: Takes::Choice(&[("Mod log", "mod"), ("Server log", "server"), ("Everything", "all")]), required: true }] },
 ] }];
+/// Every kind of log the bot writes. Each one can go to its own channel (`key`); without one it goes to the mod
+/// log, or for the server events (`server`) to the server log first.
+pub struct LogKind { pub id: &'static str, pub key: &'static str, pub label: &'static str, pub server: bool }
+const fn kind(id: &'static str, key: &'static str, label: &'static str, server: bool) -> LogKind { LogKind { id, key, label, server } }
+pub const KINDS: &[LogKind] = &[
+    kind("warns", "logToWarns", "Warnings, with an exact copy of what the member was told", false),
+    kind("timeouts", "logToTimeouts", "Timeouts", false),
+    kind("kicks", "logToKicks", "Kicks", false),
+    kind("bans", "logToBans", "Bans and unbans", false),
+    kind("automod", "logToAutomod", "AutoMod catches", false),
+    kind("deletes", "logToDeletes", "Deleted messages", false),
+    kind("edits", "logToEdits", "Edited messages", false),
+    kind("purges", "logToPurges", "Purges and cleared channels", false),
+    kind("alerts", "logToAlerts", "Staff alerts: watched members, ban evasion, approvals, leavers who stand out", false),
+    kind("lockdown", "logToLockdown", "Lockdowns", false),
+    kind("shield", "logToShield", "Raid and anti-nuke alerts", false),
+    kind("economy", "logToEconomy", "Economy resets", false),
+    kind("joins", "logToJoins", "Members joining and leaving", true),
+    kind("roles", "logToRoles", "Role changes", true),
+    kind("nicknames", "logToNicknames", "Nickname changes", true),
+    kind("voice", "logToVoice", "Voice joins, leaves and moves", true),
+];
+/// The `/logs send` choices (label, id), the same list as `KINDS`.
+const KIND_CHOICES: &[(&str, &str)] = &[("Warnings", "warns"), ("Timeouts", "timeouts"), ("Kicks", "kicks"), ("Bans and unbans", "bans"), ("AutoMod", "automod"), ("Deleted messages", "deletes"), ("Edited messages", "edits"), ("Purges", "purges"), ("Staff alerts", "alerts"), ("Lockdowns", "lockdown"), ("Raid and anti-nuke", "shield"), ("Economy resets", "economy"), ("Joins and leaves", "joins"), ("Role changes", "roles"), ("Nickname changes", "nicknames"), ("Voice", "voice")];
+/// Which log a moderation case goes to.
+pub fn case_kind(case: &str) -> &'static str {
+    match case { "warn" | "unwarn" => "warns", "timeout" | "untimeout" => "timeouts", "kick" => "kicks", "ban" | "unban" => "bans", "purge" => "purges", _ => "automod" }
+}
+/// Where one kind of log goes: its own channel, else the server log (server events), else the mod log.
+pub fn log_channel(settings: &Settings, guild: &str, kind: &str) -> Option<String> {
+    let k = KINDS.iter().find(|k| k.id == kind);
+    k.and_then(|k| settings.text(guild, MODULE, k.key))
+        .or_else(|| k.filter(|k| k.server).and_then(|_| settings.text(guild, MODULE, "serverLogChannel")))
+        .or_else(|| settings.text(guild, MODULE, "logChannel"))
+}
+/// A card for one kind of log, when that log has somewhere to go.
+pub fn to_log(settings: &Settings, guild: &str, kind: &str, card: Card) -> Option<Action> {
+    Some(Action::Send { channel: log_channel(settings, guild, kind)?, card, ping: Vec::new(), roles: Vec::new() })
+}
+/// Is this one of the log channels? (Deleting or editing messages there is not logged again.)
+fn is_log_channel(settings: &Settings, guild: &str, channel: &str) -> bool {
+    ["logChannel", "serverLogChannel"].iter().chain(KINDS.iter().map(|k| &k.key)).any(|key| settings.text(guild, MODULE, key).as_deref() == Some(channel))
+}
 const EVENTS: &[(&str, &str, &str)] = &[("message_edits", "logMessages", "Message edits and deletes"), ("joins", "logJoins", "Members joining and leaving"), ("roles", "logRoles", "Role changes"), ("nicknames", "logNicknames", "Nickname changes"), ("voice", "logVoice", "Voice joins, leaves and moves")];
 
 fn short(s: &str, max: usize) -> String {
@@ -66,13 +113,12 @@ impl Logs<'_> {
     fn on(&self, key: &str) -> bool {
         self.settings.bool(self.guild, MODULE, key)
     }
-    fn mod_log(&self, card: Card) -> Vec<Action> {
-        self.settings.text(self.guild, MODULE, "logChannel").map(|channel| Action::Send { channel, card, ping: Vec::new(), roles: Vec::new() }).into_iter().collect()
+    fn mod_log(&self, kind: &str, card: Card) -> Vec<Action> {
+        to_log(self.settings, self.guild, kind, card).into_iter().collect()
     }
-    fn server_log(&self, kind: &str, card: Card) -> Vec<Action> {
-        if !self.on(kind) { return Vec::new(); }
-        let channel = self.settings.text(self.guild, MODULE, "serverLogChannel").or_else(|| self.settings.text(self.guild, MODULE, "logChannel"));
-        channel.map(|channel| Action::Send { channel, card, ping: Vec::new(), roles: Vec::new() }).into_iter().collect()
+    fn server_log(&self, setting: &str, kind: &str, card: Card) -> Vec<Action> {
+        if !self.on(setting) { return Vec::new(); }
+        to_log(self.settings, self.guild, kind, card).into_iter().collect()
     }
 
     /// Every message is copied (for a week) while message logging is on, so a later delete or edit can be shown.
@@ -101,7 +147,7 @@ impl Logs<'_> {
         if !self.on("logMessages") { return Vec::new(); }
         let kept = self.db.get().kept_message(self.guild, id).ok().flatten();
         let _ = self.db.get().forget_message(self.guild, id);
-        if self.settings.text(self.guild, MODULE, "logChannel").as_deref() == Some(channel) { return Vec::new(); }
+        if is_log_channel(self.settings, self.guild, channel) { return Vec::new(); }
         let text = match &kept {
             Some(k) if !k.content.is_empty() || k.attachments != "[]" => format!("{}{}", if k.content.is_empty() { "*no text*".to_string() } else { short(&k.content, 1500) }, Self::files_text(&k.attachments)),
             _ => "*Good Boy had not seen this message (it was sent before message logging was on, or more than a week ago).*".into(),
@@ -109,10 +155,10 @@ impl Logs<'_> {
         let author = kept.as_ref().and_then(|k| k.author.clone());
         let sent = kept.as_ref().map(|k| format!(" · sent <t:{}:R>", k.at / 1000)).unwrap_or_default();
         let foot = match &author { Some(a) => format!("Author ID {a} · message ID {id}"), None => format!("Message ID {id}") };
-        self.mod_log(Card::new(Area::Moderation).title("Message deleted").line(format!("In <#{channel}>{}{sent}\n{text}", author.map(|a| format!(" by <@{a}>")).unwrap_or_default())).line(format!("-# {foot}")))
+        self.mod_log("deletes", Card::new(Area::Moderation).title("Message deleted").line(format!("In <#{channel}>{}{sent}\n{text}", author.map(|a| format!(" by <@{a}>")).unwrap_or_default())).line(format!("-# {foot}")))
     }
     pub fn deleted_many(&self, channel: &str, ids: &[String]) -> Vec<Action> {
-        if !self.on("logMessages") || self.settings.text(self.guild, MODULE, "logChannel").as_deref() == Some(channel) { return Vec::new(); }
+        if !self.on("logMessages") || is_log_channel(self.settings, self.guild, channel) { return Vec::new(); }
         let mut rows: Vec<(i64, String)> = Vec::new();
         for id in ids {
             if let Some(k) = self.db.get().kept_message(self.guild, id).ok().flatten() {
@@ -122,26 +168,26 @@ impl Logs<'_> {
         }
         rows.sort_by_key(|r| r.0);
         let lines = rows.into_iter().map(|r| r.1).collect::<Vec<_>>().join("\n");
-        self.mod_log(Card::new(Area::Moderation).title(format!("{} messages deleted at once", ids.len())).line(format!("In <#{channel}>\n{}", short(if lines.is_empty() { "*Good Boy had not seen these messages.*" } else { &lines }, 3700))))
+        self.mod_log("deletes", Card::new(Area::Moderation).title(format!("{} messages deleted at once", ids.len())).line(format!("In <#{channel}>\n{}", short(if lines.is_empty() { "*Good Boy had not seen these messages.*" } else { &lines }, 3700))))
     }
     pub fn edited(&self, channel: &str, id: &str, author: &Member, text: &str, url: &str, at: i64) -> Vec<Action> {
         if !self.on("logMessages") || author.bot { return Vec::new(); }
         let before = self.db.get().kept_message(self.guild, id).ok().flatten().map(|k| k.content).unwrap_or_default();
         self.keep(id, channel, author, text, &[], at);
-        if text.is_empty() || before == text || self.settings.text(self.guild, MODULE, "logChannel").as_deref() == Some(channel) { return Vec::new(); }
-        self.mod_log(Card::new(Area::Moderation).title("Message edited").line(format!("In <#{channel}> by <@{}> - [jump]({url})", author.id))
+        if text.is_empty() || before == text || is_log_channel(self.settings, self.guild, channel) { return Vec::new(); }
+        self.mod_log("edits", Card::new(Area::Moderation).title("Message edited").line(format!("In <#{channel}> by <@{}> - [jump]({url})", author.id))
             .line(format!("**Before**\n{}", if before.is_empty() { "*Good Boy had not seen the old version.*".to_string() } else { short(&before, 1000) }))
             .line(format!("**After**\n{}", short(text, 1000))))
     }
 
     pub fn joined(&self, m: &Member, count: Option<u64>, now: i64) -> Vec<Action> {
         seen(|s| { s.members.insert(format!("{}:{}", self.guild, m.id), (m.roles.clone(), None)); });
-        self.server_log("logJoins", Card::new(Area::General).title("📥 Member joined").line(format!("{}\nAccount created {}", who(m), age(created_ms(&m.id), now))).line(format!("-# Members: {}", count.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))))
+        self.server_log("logJoins", "joins", Card::new(Area::General).title("📥 Member joined").line(format!("{}\nAccount created {}", who(m), age(created_ms(&m.id), now))).line(format!("-# Members: {}", count.map(|n| n.to_string()).unwrap_or_else(|| "?".into()))))
     }
     pub fn left(&self, m: &Member) -> Vec<Action> {
         let roles = seen(|s| s.members.remove(&format!("{}:{}", self.guild, m.id))).map(|r| r.0).unwrap_or_default();
         let roles_text = if roles.is_empty() { String::new() } else { format!("\nRoles: {}", roles.iter().filter(|r| r.as_str() != self.guild).take(20).map(|r| format!("<@&{r}>")).collect::<Vec<_>>().join(" ")) };
-        self.server_log("logJoins", Card::new(Area::General).title("📤 Member left").line(format!("{}{roles_text}", who(m))))
+        self.server_log("logJoins", "joins", Card::new(Area::General).title("📤 Member left").line(format!("{}{roles_text}", who(m))))
     }
     /// A member's roles or nickname changed. The first time the bot sees a member it only remembers them.
     pub fn member_changed(&self, m: &Member, nick: Option<&str>) -> Vec<Action> {
@@ -155,10 +201,10 @@ impl Logs<'_> {
             let mut lines = vec![who(m)];
             if !added.is_empty() { lines.push(format!("Added: {}", added.join(" "))); }
             if !removed.is_empty() { lines.push(format!("Removed: {}", removed.join(" "))); }
-            out.extend(self.server_log("logRoles", Card::new(Area::General).title("🎭 Roles changed").line(lines.join("\n"))));
+            out.extend(self.server_log("logRoles", "roles", Card::new(Area::General).title("🎭 Roles changed").line(lines.join("\n"))));
         }
         if old_nick.as_deref() != nick {
-            out.extend(self.server_log("logNicknames", Card::new(Area::General).title("🏷️ Nickname changed").line(format!("{}\n**Before:** {}\n**After:** {}", who(m), old_nick.as_deref().unwrap_or("*none*"), nick.unwrap_or("*none*")))));
+            out.extend(self.server_log("logNicknames", "nicknames", Card::new(Area::General).title("🏷️ Nickname changed").line(format!("{}\n**Before:** {}\n**After:** {}", who(m), old_nick.as_deref().unwrap_or("*none*"), nick.unwrap_or("*none*")))));
         }
         out
     }
@@ -173,7 +219,7 @@ impl Logs<'_> {
             (Some(from), Some(to)) => format!("moved 🔊 <#{from}> → <#{to}>"),
             (None, None) => return Vec::new(),
         };
-        self.server_log("logVoice", Card::new(Area::General).line(format!("{} {text}", who(m))))
+        self.server_log("logVoice", "voice", Card::new(Area::General).line(format!("{} {text}", who(m))))
     }
     /// Who was already in voice when the bot connected.
     pub fn voice_seen(&self, user: &str, channel: &str) {
@@ -187,6 +233,17 @@ impl Logs<'_> {
         let mut lines = vec![format!("**Mod log** (warnings, timeouts, kicks, bans, AutoMod): {}", ch(modl.clone())), format!("**Server log** (the events below): {server_text}"), String::new()];
         lines.extend(EVENTS.iter().map(|(_, key, label)| format!("{} {label}", if self.on(key) { "✅" } else { "▫️" })));
         lines.push(String::new());
+        lines.push("**Where each log goes** (change one with `/logs send`)".into());
+        for k in KINDS {
+            let own = self.settings.text(self.guild, MODULE, k.key);
+            let to = match (own, log_channel(self.settings, self.guild, k.id)) {
+                (Some(c), _) => format!("<#{c}>"),
+                (None, Some(c)) => format!("<#{c}> (the {} log)", if k.server && self.settings.text(self.guild, MODULE, "serverLogChannel").is_some() { "server" } else { "mod" }),
+                (None, None) => "*nowhere yet*".into(),
+            };
+            lines.push(format!("• {}: {to}", KIND_CHOICES.iter().find(|c| c.1 == k.id).map(|c| c.0).unwrap_or(k.id)));
+        }
+        lines.push(String::new());
         lines.push("Ticket logs have their own channel: `/ticket setup`.".into());
         lines.join("\n")
     }
@@ -194,9 +251,19 @@ impl Logs<'_> {
         if !perms::allowed(self.db, self.guild, &ev.member, LOGS_PERM) { return private("You don't have permission for that (`moderation.logs`)."); }
         let arg = |k: &str| ev.args.get(k).map(String::as_str).filter(|s| !s.is_empty());
         let set = |key: &str, v: Value| { let _ = self.settings.set(self.guild, MODULE, key, &v); };
+        if ev.sub.as_deref() == Some("send") {
+            let Some(k) = arg("log").and_then(|id| KINDS.iter().find(|k| k.id == id)) else { return private("Pick which log to send."); };
+            let name = KIND_CHOICES.iter().find(|c| c.1 == k.id).map(|c| c.0).unwrap_or(k.id);
+            let said = match arg("channel") {
+                Some(c) => { set(k.key, json!(c)); format!("✅ **{name}** now go to <#{c}>.") }
+                None => { set(k.key, Value::Null); format!("✅ **{name}** go back to the {} log.", if k.server { "server" } else { "mod" }) }
+            };
+            return private(format!("{said}\n\n{}", self.status()));
+        }
         if ev.sub.as_deref() == Some("off") {
             let which = arg("which").unwrap_or("all");
             if which == "mod" || which == "all" { set("logChannel", Value::Null); }
+            for k in KINDS.iter().filter(|k| which == "all" || (which == "server") == k.server) { set(k.key, Value::Null); }
             if which == "server" || which == "all" {
                 set("serverLogChannel", Value::Null);
                 for (_, key, _) in &EVENTS[1..] { set(key, json!(false)); }

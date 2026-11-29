@@ -638,17 +638,19 @@
       let shown = [];
       const exportCsv = () => {
         const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-        const lines = [['Case', 'When', 'Kind', 'Member', 'Member ID', 'Reason', 'Moderator', 'Moderator ID', 'Length', 'Notes'].map(q).join(',')].concat(shown.map((c) => [c.id, c.at ? new Date(c.at).toISOString() : '', CASE_WORDS[c.type] || c.type, who(c.targetId, c.targetTag), c.targetId, c.reason, byWho(c), c.modId || '', lengthWords(c.durationMs) || '', c.notes || ''].map(q).join(',')));
+        const lines = [['Case', 'When', 'Kind', 'Member', 'Member ID', 'Reason', 'Moderator', 'Moderator ID', 'Length', 'Notes', 'Message sent to them'].map(q).join(',')].concat(shown.map((c) => [c.id, c.at ? new Date(c.at).toISOString() : '', CASE_WORDS[c.type] || c.type, who(c.targetId, c.targetTag), c.targetId, c.reason, byWho(c), c.modId || '', lengthWords(c.durationMs) || '', c.notes || '', String(c.told || '').replace(/\*\*/g, '')].map(q).join(',')));
         const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
         const a = h('a', { href: url, download: `moderation-log-${new Date().toISOString().slice(0, 10)}.csv` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
         toast(`Saved ${shown.length} case${shown.length === 1 ? '' : 's'}.`);
       };
+      const plainTold = (t) => String(t || '').replace(/\*\*/g, '');
       const historyOf = (id) => r.cases.filter((c) => c.targetId === id);
       const detail = (c) => {
         const past = historyOf(c.targetId);
         const fact = (label, value) => (value == null || value === '' ? null : h('div', {}, h('span', { class: 'muted small' }, label), h('b', {}, value)));
         return h('div', { class: 'casedetail' },
           h('p', { class: 'casereason' }, c.reason || 'No reason given.'),
+          c.told ? h('div', { class: 'card' }, h('span', { class: 'muted small' }, c.dm === false ? 'Not sent (DMs to members were off). They would have been told:' : 'Exact message sent to them (DM)'), h('p', {}, plainTold(c.told))) : null,
           h('div', { class: 'facts' }, fact('When', c.at ? when(c.at) : null), fact('Member', who(c.targetId, c.targetTag)), fact('By', byWho(c)), fact('Length', lengthWords(c.durationMs)), fact('Notes', c.notes),
             fact('Their record', `${past.length} case${past.length === 1 ? '' : 's'}: ${Object.entries(past.reduce((a, x) => { a[x.type] = (a[x.type] || 0) + 1; return a; }, {})).map(([k, v]) => kindCount(v, k)).join(', ')}`),
             fact('First case', past.length ? when(past[past.length - 1].at) : null)),
@@ -665,7 +667,7 @@
         const q = S.caseFind.trim().toLowerCase().replace(/^#/, '');
         const since = Date.now() - PERIODS.find((p) => p[0] === S.casePeriod)[2];
         shown = r.cases.filter((c) => (S.caseType === 'all' || c.type === S.caseType) && (S.caseMod === 'all' || (c.modId || 'auto') === S.caseMod) && (!c.at || c.at >= since)
-          && (!q || String(c.id) === q || `${who(c.targetId, c.targetTag)} ${c.targetId} ${c.reason || ''} ${byWho(c)} ${CASE_WORDS[c.type] || c.type} ${c.notes || ''}`.toLowerCase().includes(q)));
+          && (!q || String(c.id) === q || `${who(c.targetId, c.targetTag)} ${c.targetId} ${c.reason || ''} ${byWho(c)} ${CASE_WORDS[c.type] || c.type} ${c.notes || ''} ${c.told || ''}`.toLowerCase().includes(q)));
         count.textContent = `${shown.length} of ${r.cases.length} shown${r.total > r.cases.length ? ` (${r.total} in all)` : ''}`;
         if (!shown.length) { body.replaceChildren(h('p', { class: 'muted' }, r.cases.length ? 'No case matches that.' : 'No cases yet. Nothing to worry about.')); return; }
         body.replaceChildren(h('div', { class: 'logrow loghead', 'aria-hidden': 'true' }, ['When', '#', 'What', 'Member', 'Reason', 'By'].map((x) => h('span', {}, x))),

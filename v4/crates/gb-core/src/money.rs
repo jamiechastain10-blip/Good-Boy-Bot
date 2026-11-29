@@ -215,9 +215,7 @@ impl Money<'_> {
         match self.reset(user, now) {
             Ok(n) => {
                 let mut out = say(match user { Some(u) => format!("🪙 <@{u}>'s wallet was reset."), None => format!("🪙 The economy was reset ({n} wallets). A backup was made first.") });
-                if let Some(channel) = self.settings.text(self.guild, "moderation", "logChannel") {
-                    out.push(Action::Send { channel, card: Card::new(Area::Money).line(match user { Some(u) => format!("🪙 <@{}> reset <@{u}>'s wallet.", who.id), None => format!("🪙 <@{}> reset the economy ({n} wallets).", who.id) }), ping: Vec::new(), roles: Vec::new() });
-                }
+                out.extend(crate::logs::to_log(self.settings, self.guild, "economy", Card::new(Area::Money).line(match user { Some(u) => format!("🪙 <@{}> reset <@{u}>'s wallet.", who.id), None => format!("🪙 <@{}> reset the economy ({n} wallets).", who.id) })));
                 out
             }
             Err(why) => say(why),

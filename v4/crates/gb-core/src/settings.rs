@@ -55,6 +55,7 @@ pub fn group(module: &str, key: &str) -> &'static str {
         "moderation" => match key {
             "logChannel" | "dmOnAction" => "Basics",
             "leaveRecords" | "leaveRecordDays" | "leaveAlerts" => "Who leaves",
+            k if k.starts_with("logTo") => "Where each log goes",
             k if k.starts_with("log") || k == "serverLogChannel" => "Server logs",
             k if k.starts_with("warn") || k.starts_with("strike") => "Warnings and strikes",
             "appealChannel" | "appealVotes" | "reportChannel" | "needApproval" | "banEvasionAlerts" => "Appeals, reports and approvals",
