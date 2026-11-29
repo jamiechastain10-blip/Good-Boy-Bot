@@ -1,0 +1,36 @@
+# Rewrites the notes of Good Boy 4 releases that are already published, from v4/CHANGELOG.md on the branch it runs on.
+# Only the words change: the files, the tag and "latest" are left alone.
+# It runs by hand, or when the release-notes branch is pushed (with the versions below).
+name: Good Boy 4 release notes
+
+on:
+  push:
+    branches: [release-notes]
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: Versions to rewrite, separated by spaces
+        default: 4.0.0 4.0.1 4.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rewrite the notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSIONS: ${{ inputs.versions || '4.0.0 4.0.1 4.1.0' }}
+        run: |
+          set -euo pipefail
+          for v in $VERSIONS; do
+            v="${v#v}"
+            python3 .github/scripts/v4-notes.py "$v" > "notes-$v.md"
+            gh release edit "v$v" -R "${{ github.repository }}" --notes-file "notes-$v.md"
+            echo "Rewrote the notes of v$v ($(wc -c < "notes-$v.md") characters)"
+          done
