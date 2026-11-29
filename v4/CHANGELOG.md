@@ -2,6 +2,13 @@
 
 The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
 
+## 4.1.2
+<!-- members -->
+Discord command registration is fixed. Good Boy now checks every slash-command and sub-command description before sending it to Discord, fills in missing descriptions, and keeps descriptions within Discord's 100-character limit.
+<!-- /members -->
+
+**Fix: slash commands register successfully.** Discord rejects a command list if even one command or sub-command has an empty or overlong description. Good Boy now supplies a safe fallback when a description is missing, trims whitespace and limits descriptions to 100 characters. A regression test checks every registered command, sub-command and nested group.
+
 ## 4.1.1
 <!-- members -->
 a few fixes 🛠️ /rank shows your level card again, /whatsnew and /about work again, and the old copies of commands that did nothing are gone from the command list. on your phone the dashboard uses the whole screen again
