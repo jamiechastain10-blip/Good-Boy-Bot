@@ -34,6 +34,22 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "dmOnAction", label: "DM users when action is taken", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "logMessages", label: "Log message edits & deletes", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "serverLogChannel", label: "Server log channel for joins, roles, nicknames, voice (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToWarns", label: "Warnings (with a copy of what the member was told) go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToTimeouts", label: "Timeouts go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToKicks", label: "Kicks go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToBans", label: "Bans and unbans go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToAutomod", label: "AutoMod catches go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToDeletes", label: "Deleted messages go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToEdits", label: "Edited messages go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToPurges", label: "Purges go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToAlerts", label: "Staff alerts (watch list, ban evasion, approvals, leavers) go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToLockdown", label: "Lockdowns go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToShield", label: "Raid and anti-nuke alerts go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToEconomy", label: "Economy resets go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToJoins", label: "Joins and leaves go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToRoles", label: "Role changes go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToNicknames", label: "Nickname changes go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToVoice", label: "Voice joins, leaves and moves go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "logJoins", label: "Log members joining and leaving", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "logRoles", label: "Log role changes", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "logNicknames", label: "Log nickname changes", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -302,14 +318,25 @@ impl Mod<'_> {
         card
     }
     /// The things that go with any case: a line in the mod log, and a DM to the member when the server wants that.
+    /// The exact copy of what the member was told is kept on the case and shown in the log, so staff can pull it
+    /// up later without searching.
     fn extras(&self, kind: &str, case: &Value, user: &Member, moderator: Option<&str>, told: &str) -> Vec<Action> {
         let mut out = Vec::new();
-        if self.settings.bool(self.guild, MODULE, "dmOnAction") && !told.is_empty() {
-            out.push(Action::Dm { user: user.id.clone(), card: Card::new(Area::Moderation).line(format!("**{}**: {told}", short(self.guild_name, 60))), or_in: None });
+        let mut case = case.clone();
+        if !told.is_empty() {
+            let dm = self.settings.bool(self.guild, MODULE, "dmOnAction");
+            let text = format!("**{}**: {told}", short(self.guild_name, 60));
+            if dm { out.push(Action::Dm { user: user.id.clone(), card: Card::new(Area::Moderation).line(text.clone()), or_in: None }); }
+            case["told"] = json!(text);
+            case["dm"] = json!(dm);
+            self.set_case(&user.id, &case);
         }
-        if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel, card: self.case_card(kind, case, user, moderator), ping: Vec::new(), roles: Vec::new() });
+        let mut card = self.case_card(kind, &case, user, moderator);
+        if let Some(t) = case["told"].as_str() {
+            let quoted = t.lines().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n");
+            card = card.line(if case["dm"] == true { format!("**Exact message sent to them (DM)**\n{quoted}") } else { format!("**Not sent** (DMs to members are off). They would have been told:\n{quoted}") });
         }
+        out.extend(crate::logs::to_log(self.settings, self.guild, crate::logs::case_kind(kind), card));
         out
     }
 
@@ -698,9 +725,7 @@ impl Mod<'_> {
             let mins = self.num("automodTimeoutMinutes");
             let c = self.add_case("timeout", &ev.author, None, &reason, Some(in_words(mins * MINUTE)), ev.at_ms);
             case = c["id"].as_i64();
-            if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-                out.push(Action::Send { channel, card: self.case_card("timeout", &c, &ev.author, None), ping: Vec::new(), roles: Vec::new() });
-            }
+            out.extend(crate::logs::to_log(self.settings, self.guild, "timeouts", self.case_card("timeout", &c, &ev.author, None)));
             // Discord's limit is 28 days; a minute is kept spare
             out.push(Action::Timeout { user: ev.author.id.clone(), until_ms: Some(ev.at_ms + (mins * MINUTE).min(28 * DAY - MINUTE)), reason: reason.clone(), case: case.unwrap_or(0) });
         }
@@ -715,10 +740,8 @@ impl Mod<'_> {
         if self.on("dmOnAction") {
             out.push(Action::Dm { user: ev.author.id.clone(), card: Card::new(Area::Moderation).line(format!("**{}**: your message was removed by AutoMod ({}).", short(self.guild_name, 60), v.name)), or_in: None });
         }
-        if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-            let case_note = case.map(|c| format!(" (case #{c})")).unwrap_or_default();
-            out.push(Action::Send { channel, card: Card::new(Area::Moderation).title("AutoMod").line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name)), ping: Vec::new(), roles: Vec::new() });
-        }
+        let case_note = case.map(|c| format!(" (case #{c})")).unwrap_or_default();
+        out.extend(crate::logs::to_log(self.settings, self.guild, "automod", Card::new(Area::Moderation).title("AutoMod").line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name))));
         out
     }
 
@@ -775,9 +798,7 @@ impl Mod<'_> {
     pub fn purged(&self, channel: &str, by: &str, from: Option<&str>, deleted: u64, stopped: bool, progress: bool) -> (String, Vec<Action>) {
         if progress { self.data().delete(&format!("purge:{by}")); }
         let mut out = Vec::new();
-        if let Some(log) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel: log, card: Card::new(Area::Moderation).title("Purge").line(format!("<@{by}> deleted **{deleted}** message(s) in <#{channel}>{}{}.", from.map(|u| format!(" from <@{u}>")).unwrap_or_default(), if stopped { " (stopped early)" } else { "" })), ping: Vec::new(), roles: Vec::new() });
-        }
+        out.extend(crate::logs::to_log(self.settings, self.guild, "purges", Card::new(Area::Moderation).title("Purge").line(format!("<@{by}> deleted **{deleted}** message(s) in <#{channel}>{}{}.", from.map(|u| format!(" from <@{u}>")).unwrap_or_default(), if stopped { " (stopped early)" } else { "" }))));
         let text = if progress { format!("{}: deleted {} message(s) in <#{channel}>.", if stopped { "⏹️ Stopped" } else { "✅ Done" }, crate::card::group(deleted as i64)) } else { format!("🧹 Deleted {deleted} message(s).") };
         (text, out)
     }
@@ -785,9 +806,7 @@ impl Mod<'_> {
     pub fn recreated(&self, old: &str, new: &str, name: &str, by: &str) -> Vec<Action> {
         let _ = self.db.get().replace_channel_id(self.guild, old, new);
         let mut out = vec![Action::Send { channel: new.into(), card: Card::new(Area::Moderation).line("🧹 This channel was cleared by a moderator."), ping: Vec::new(), roles: Vec::new() }];
-        if let Some(log) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel: log, card: Card::new(Area::Moderation).title("Purge all (channel recreated)").line(format!("<@{by}> recreated **#{name}**: every message removed.")), ping: Vec::new(), roles: Vec::new() });
-        }
+        out.extend(crate::logs::to_log(self.settings, self.guild, "purges", Card::new(Area::Moderation).title("Purge all (channel recreated)").line(format!("<@{by}> recreated **#{name}**: every message removed."))));
         out
     }
     pub fn automod_command(&self, ev: &CommandEvent) -> Vec<Action> {

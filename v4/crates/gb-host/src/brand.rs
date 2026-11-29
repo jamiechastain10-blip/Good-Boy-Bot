@@ -5,6 +5,9 @@
 //! - **Licence with `whitelabel`:** the owner picks their own name, picture, banner and description, and Good Boy never
 //!   touches them. The description always keeps a "Good Boy · Basic Ghost Labs" credit line at the end.
 //!
+//! - **New Good Boy art:** when an update brings a new picture, banner or app icon, a bot still wearing the Good Boy
+//!   look gets the new one by itself (each picture's fingerprint is kept, and a different one means "put the new one on").
+//!
 //! Each part is tried on its own, so one refusal (Discord allows two name changes an hour) never stops the others.
 //! The token is only ever sent to Discord. The address is a parameter so the whole thing is tested against a local one.
 
@@ -33,7 +36,19 @@ pub struct Applied {
     pub avatar: Option<String>,
     pub banner: Option<String>,
     pub icon: Option<String>,
+    /// Fingerprints of the Good Boy pictures that were put on (so a newer picture in an update is put on too).
+    pub avatar_art: Option<String>,
+    pub banner_art: Option<String>,
+    pub icon_art: Option<String>,
 }
+
+/// A short fingerprint of one of Good Boy's own pictures.
+fn fingerprint(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+/// The fingerprints of the pictures this version carries: (avatar, banner, icon).
+pub fn art() -> (String, String, String) { (fingerprint(AVATAR), fingerprint(BANNER), fingerprint(ICON)) }
 
 /// What the bot looks like right now.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -81,10 +96,12 @@ pub async fn current(http: &reqwest::Client, base: &str, token: &str) -> Result<
 /// Which parts of the Good Boy look are not in place.
 pub fn missing(cur: &Current, applied: &Applied) -> Vec<&'static str> {
     let mut out = Vec::new();
-    if cur.avatar.is_none() || cur.avatar != applied.avatar { out.push("avatar"); }
-    if cur.banner.is_none() || cur.banner != applied.banner { out.push("banner"); }
+    let (a, b, i) = art();
+    // a picture is put (back) on when it is gone, was changed, or this version carries a newer Good Boy one
+    if cur.avatar.is_none() || cur.avatar != applied.avatar || applied.avatar_art.as_deref() != Some(a.as_str()) { out.push("avatar"); }
+    if cur.banner.is_none() || cur.banner != applied.banner || applied.banner_art.as_deref() != Some(b.as_str()) { out.push("banner"); }
     if cur.username != NAME { out.push("name"); }
-    if cur.icon.is_none() || cur.icon != applied.icon { out.push("icon"); }
+    if cur.icon.is_none() || cur.icon != applied.icon || applied.icon_art.as_deref() != Some(i.as_str()) { out.push("icon"); }
     // the Good Boy text, ending in the line with this version (so each update refreshes the number Discord shows)
     if !cur.description.starts_with(&DESCRIPTION[..40]) || !cur.description.trim_end().ends_with(&format!("{CREDIT_PREFIX}{VERSION}{CREDIT_SUFFIX}")) { out.push("description"); }
     out
@@ -97,16 +114,16 @@ pub async fn apply(http: &reqwest::Client, base: &str, token: &str, parts: &[&st
     let mut applied = Applied::default();
     let patch = |path: &'static str, body: Value| async move { send(http, base, token, reqwest::Method::PATCH, path, Some(body)).await };
     if want("avatar") {
-        match patch("/users/@me", json!({ "avatar": data_uri(AVATAR, "image/png") })).await { Ok(u) => { applied.avatar = u["avatar"].as_str().map(str::to_string); results.insert("avatar".into(), Ok(())); } Err(e) => { results.insert("avatar".into(), Err(e)); } }
+        match patch("/users/@me", json!({ "avatar": data_uri(AVATAR, "image/png") })).await { Ok(u) => { applied.avatar = u["avatar"].as_str().map(str::to_string); applied.avatar_art = Some(fingerprint(AVATAR)); results.insert("avatar".into(), Ok(())); } Err(e) => { results.insert("avatar".into(), Err(e)); } }
     }
     if want("banner") {
-        match patch("/users/@me", json!({ "banner": data_uri(BANNER, "image/png") })).await { Ok(u) => { applied.banner = u["banner"].as_str().map(str::to_string); results.insert("banner".into(), Ok(())); } Err(e) => { results.insert("banner".into(), Err(e)); } }
+        match patch("/users/@me", json!({ "banner": data_uri(BANNER, "image/png") })).await { Ok(u) => { applied.banner = u["banner"].as_str().map(str::to_string); applied.banner_art = Some(fingerprint(BANNER)); results.insert("banner".into(), Ok(())); } Err(e) => { results.insert("banner".into(), Err(e)); } }
     }
     if want("name") && current.username != NAME {
         results.insert("name".into(), patch("/users/@me", json!({ "username": NAME })).await.map(|_| ()));
     } else if want("name") { results.insert("name".into(), Ok(())); }
     if want("icon") {
-        match patch("/applications/@me", json!({ "icon": data_uri(ICON, "image/png") })).await { Ok(a) => { applied.icon = a["icon"].as_str().map(str::to_string); results.insert("icon".into(), Ok(())); } Err(e) => { results.insert("icon".into(), Err(e)); } }
+        match patch("/applications/@me", json!({ "icon": data_uri(ICON, "image/png") })).await { Ok(a) => { applied.icon = a["icon"].as_str().map(str::to_string); applied.icon_art = Some(fingerprint(ICON)); results.insert("icon".into(), Ok(())); } Err(e) => { results.insert("icon".into(), Err(e)); } }
     }
     if want("description") {
         results.insert("description".into(), patch("/applications/@me", json!({ "description": describe_with_credit(DESCRIPTION, VERSION) })).await.map(|_| ()));
@@ -172,6 +189,11 @@ mod tests {
     use super::*;
     use axum::{extract::State, routing::get, Json, Router};
     use std::sync::{Arc, Mutex};
+    /// What Good Boy remembers after putting on this version's pictures with these IDs.
+    fn ours(a: &str, b: &str, i: &str) -> Applied {
+        let (aa, ba, ia) = art();
+        Applied { avatar: Some(a.into()), banner: Some(b.into()), icon: Some(i.into()), avatar_art: Some(aa), banner_art: Some(ba), icon_art: Some(ia) }
+    }
 
     #[test]
     fn a_licensed_bots_credit_line_is_brought_up_to_date_and_its_own_words_are_kept() {
@@ -186,7 +208,7 @@ mod tests {
         let d = describe_with_credit(DESCRIPTION, VERSION);
         assert!(d.ends_with(&format!("Good Boy v{VERSION} · Basic Ghost Labs")) && d.chars().count() <= DESCRIPTION_MAX && d.starts_with("Good Boy by Basic Ghost Labs"));
         let ok = Current { username: NAME.into(), avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()), description: d };
-        let applied = Applied { avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()) };
+        let applied = ours("a1", "b1", "i1");
         assert!(missing(&ok, &applied).is_empty());
         let old = Current { description: describe_with_credit(DESCRIPTION, "3.9.9"), ..ok.clone() };
         assert_eq!(missing(&old, &applied), vec!["description"], "a new version refreshes the number Discord shows");
@@ -212,12 +234,22 @@ mod tests {
     }
     #[test]
     fn missing_parts_are_found() {
-        let applied = Applied { avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()) };
+        let applied = ours("a1", "b1", "i1");
         let ok = Current { username: NAME.into(), avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()), description: describe_with_credit(DESCRIPTION, VERSION) };
         assert!(missing(&ok, &applied).is_empty());
         let changed = Current { avatar: Some("other".into()), username: "Someone".into(), ..ok.clone() };
         assert_eq!(missing(&changed, &applied), vec!["avatar", "name"]);
         assert_eq!(missing(&Current::default(), &Applied::default()).len(), 5);
+    }
+    #[test]
+    fn a_newer_good_boy_picture_in_an_update_is_put_on_by_itself() {
+        let ok = Current { username: NAME.into(), avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()), description: describe_with_credit(DESCRIPTION, VERSION) };
+        // put on by an older version: the IDs still match, but that version's banner was a different picture
+        let older = Applied { banner_art: Some("0000000000000000".into()), ..ours("a1", "b1", "i1") };
+        assert_eq!(missing(&ok, &older), vec!["banner"]);
+        // put on before fingerprints were kept: every picture is brought up to date once
+        let before = Applied { avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()), ..Applied::default() };
+        assert_eq!(missing(&ok, &before), vec!["avatar", "banner", "icon"]);
     }
 
     /// A pretend Discord that keeps what it is told.

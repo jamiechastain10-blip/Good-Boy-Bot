@@ -1,4 +1,4 @@
-//! Basic Ghost Labs - Good Boy 4. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 //!
 //! The launcher: one window that sets Good Boy up, runs the bot inside this same program and is its dashboard.
 //! There is no web server and no browser tab. The screens (launcher/ui) ask for things by name and this file
@@ -494,7 +494,7 @@ fn main() {
             if let Some(file) = handoff {
                 tauri::async_runtime::spawn(async move {
                     if let Err(why) = at_start.adopt_handoff(std::path::Path::new(&file)).await {
-                        eprintln!("The move from Good Boy 3 did not finish: {why}");
+                        eprintln!("The move from version 3 did not finish: {why}");
                     }
                 });
             } else if prefs.setup_done && prefs.start_with_app {

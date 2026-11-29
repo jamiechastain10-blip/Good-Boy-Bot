@@ -26,10 +26,10 @@ pub struct Handoff {
 
 /// Reads the handover and deletes the file, whatever it held (a token must not stay on disk).
 pub fn read(file: &Path) -> Result<Handoff, String> {
-    let text = std::fs::read_to_string(file).map_err(|_| "The handover from Good Boy 3 could not be read.".to_string());
+    let text = std::fs::read_to_string(file).map_err(|_| "The handover from version 3 could not be read.".to_string());
     let _ = std::fs::remove_file(file);
-    let h: Handoff = serde_json::from_str(&text?).map_err(|_| "The handover from Good Boy 3 was not in the form expected.".to_string())?;
-    if h.v != 1 || h.token.is_empty() { return Err("The handover from Good Boy 3 had no bot token in it.".into()); }
+    let h: Handoff = serde_json::from_str(&text?).map_err(|_| "The handover from version 3 was not in the form expected.".to_string())?;
+    if h.v != 1 || h.token.is_empty() { return Err("The handover from version 3 had no bot token in it.".into()); }
     Ok(h)
 }
 

@@ -7,7 +7,7 @@
 **One Discord bot instead of ten.** Moderation, tickets, levels, an economy, games, music and more, in modules you
 switch on per server. You run it yourself, so your community's data stays with you.
 
-[![Download Good Boy 4 for Windows](https://img.shields.io/badge/Download_Good_Boy_4_for_Windows-Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jamiechastain10-blip/Good-Boy-Bot/releases/download/v4.1.0/Good-Boy-4-Setup.exe)
+[![Download Good Boy for Windows](https://img.shields.io/badge/Download_Good_Boy_for_Windows-Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jamiechastain10-blip/Good-Boy-Bot/releases/download/v4.1.0/Good-Boy-4-Setup.exe)
 
 New here? Press the blue button, run the file, and follow the steps.
 
@@ -62,7 +62,7 @@ roles, logs, starboard, welcome, join roles, custom commands) and offers to set 
 ## Get started
 
 ### The easy way: the Windows app
-1. Press the blue **Download Good Boy 4 for Windows** button above and run **Good-Boy-4-Setup.exe**. It installs for you
+1. Press the blue **Download Good Boy for Windows** button above and run **Good-Boy-4-Setup.exe**. It installs for you
    only, so it never asks for an administrator password. If Windows says it "protected your PC", choose **More info**,
    then **Run anyway** (the app isn't code-signed yet).
 2. Follow the setup. It walks you through making your bot on Discord, pasting its token, and inviting it to your server.
@@ -222,14 +222,14 @@ The dashboard serves `/terms` and `/privacy` pages you can give Discord (set `LE
 **Windows says it protected my PC when I open the installer.** The app isn't code-signed yet, so Windows asks first.
 Choose **More info**, then **Run anyway**.
 
-**Good Boy 4 shows old levels or coins.** Open **Settings → Your data** and use the button that copies your previous data
+**Good Boy shows old levels or coins.** Open **Settings → Your data** and use the button that copies your previous data
 again. What the app held before is kept in a dated folder, not deleted.
 
 **An update failed.** Nothing is changed when an update fails, and the old version is put back. Check you are online and
 press **Check again** on the Updates page. If it keeps failing, run **Good-Boy-4-Setup.exe** again: it installs over the
 top and keeps your data.
 
-**Good Boy 4 opens and closes straight away.** It is probably already open (look in the taskbar or the tray). Only one
+**Good Boy opens and closes straight away.** It is probably already open (look in the taskbar or the tray). Only one
 copy can run.
 
 **A feature says something is missing.** Run `/health` in Discord or `npm run check`. Most problems are an intent turned

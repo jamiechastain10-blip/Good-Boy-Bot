@@ -1,4 +1,4 @@
-// Basic Ghost Labs - Good Boy 4. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+// Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 // The launcher's screens. Everything is built from DOM nodes and text (no HTML strings), from the parts in ui.css.
 'use strict';
 (function () {
@@ -227,14 +227,14 @@
       const done = (r) => { S.setup = r; next(2); };
       const go = (copy) => (e) => busy(e.target, async () => { const r = await call('setup_data', { copy }); await refresh(); done(r); });
       if (o.data) {
-        body = [h('div', { class: 'head' }, h('h1', {}, 'Your data is here'), h('p', { class: 'muted' }, `Good Boy 4 already has data on this computer: ${plural(o.data.servers, 'server', 'servers')} and ${plural(o.data.records, 'saved record', 'saved records')}. It is kept as it is.`)),
+        body = [h('div', { class: 'head' }, h('h1', {}, 'Your data is here'), h('p', { class: 'muted' }, `Good Boy already has data on this computer: ${plural(o.data.servers, 'server', 'servers')} and ${plural(o.data.records, 'saved record', 'saved records')}. It is kept as it is.`)),
           h('div', { class: 'row end' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => next(0) }, 'Back'), h('button', { class: 'btn', type: 'button', onclick: () => next(2) }, 'Continue'))];
       } else if (o.old_data) {
-        body = [h('div', { class: 'head' }, h('h1', {}, 'Good Boy 3 was found'), h('p', { class: 'muted' }, `It has ${plural(o.old_data.servers || 0, 'server', 'servers')} and ${plural(o.old_data.records || 0, 'saved record', 'saved records')} (levels, coins, settings and more).`)),
-          h('p', { class: 'note' }, 'Copying only reads Good Boy 3\'s data. Nothing there is changed, and Good Boy 3 keeps working as before.'),
+        body = [h('div', { class: 'head' }, h('h1', {}, 'Good Boy version 3 was found'), h('p', { class: 'muted' }, `It has ${plural(o.old_data.servers || 0, 'server', 'servers')} and ${plural(o.old_data.records || 0, 'saved record', 'saved records')} (levels, coins, settings and more).`)),
+          h('p', { class: 'note' }, 'Copying only reads the version 3 data. Nothing there is changed, and Good Boy version 3 keeps working as before.'),
           h('div', { class: 'row end' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => next(0) }, 'Back'), h('button', { class: 'btn quiet', type: 'button', onclick: go(false) }, 'Start fresh instead'), h('button', { class: 'btn', type: 'button', onclick: go(true) }, 'Copy my data across'))];
       } else {
-        body = [h('div', { class: 'head' }, h('h1', {}, 'A fresh start'), h('p', { class: 'muted' }, 'No Good Boy 3 data was found on this computer, so Good Boy 4 starts with a clean slate.')),
+        body = [h('div', { class: 'head' }, h('h1', {}, 'A fresh start'), h('p', { class: 'muted' }, 'No version 3 data was found on this computer, so Good Boy starts with a clean slate.')),
           h('p', { class: 'small muted' }, `Your data will be kept in ${o.data_folder}`),
           h('div', { class: 'row end' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => next(0) }, 'Back'), h('button', { class: 'btn', type: 'button', onclick: go(false) }, 'Continue'))];
       }
@@ -243,7 +243,7 @@
       const input = h('input', { type: 'password', id: 'wtoken', autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste the token here' });
       const save = (e) => busy(e.target, async () => { const who = await call('token_save', { token: input.value }); input.value = ''; S.who = who; await refresh(); next(3); });
       body = [copied, h('div', { class: 'head' }, h('h1', {}, 'Connect your bot'), h('p', { class: 'muted' }, 'Paste your bot\'s token. Good Boy checks it with Discord, then your computer keeps it safe.')),
-        h('p', { class: 'note warn' }, 'Two programs cannot run the same bot at once. If Good Boy 3 is running this bot, close it first, or this one cannot connect.'),
+        h('p', { class: 'note warn' }, 'Two programs cannot run the same bot at once. If Good Boy version 3 is running this bot, close it first, or this one cannot connect.'),
         o.token_saved ? h('p', { class: 'msg good' }, 'A bot token is already saved on this computer.') : null,
         h('div', { class: 'field' }, h('label', { for: 'wtoken' }, 'Bot token'), input, h('span', { class: 'hint' }, `Kept in ${o.secret_store}. It is never shown again.`)),
         h('div', { class: 'row' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => call('open', { what: 'developers' }).catch((e) => toast(e.message, true)) }, 'Open Discord\'s developer page'),
@@ -259,7 +259,7 @@
   }
 
   // ---- pages
-  // ---- Home, like Good Boy 3's: the numbers with two weeks of history, what needs you, your tools and what just happened
+  // ---- Home, like Good Boy version 3's: the numbers with two weeks of history, what needs you, your tools and what just happened
   const SVGNS = 'http://www.w3.org/2000/svg';
   function svgEl(tag, attrs) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v)); return e; }
   /** A line with a soft fill and a dot at the newest point. `points`: numbers, null where nothing was counted. */
@@ -642,17 +642,19 @@
       let shown = [];
       const exportCsv = () => {
         const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-        const lines = [['Case', 'When', 'Kind', 'Member', 'Member ID', 'Reason', 'Moderator', 'Moderator ID', 'Length', 'Notes'].map(q).join(',')].concat(shown.map((c) => [c.id, c.at ? new Date(c.at).toISOString() : '', CASE_WORDS[c.type] || c.type, who(c.targetId, c.targetTag), c.targetId, c.reason, byWho(c), c.modId || '', lengthWords(c.durationMs) || '', c.notes || ''].map(q).join(',')));
+        const lines = [['Case', 'When', 'Kind', 'Member', 'Member ID', 'Reason', 'Moderator', 'Moderator ID', 'Length', 'Notes', 'Message sent to them'].map(q).join(',')].concat(shown.map((c) => [c.id, c.at ? new Date(c.at).toISOString() : '', CASE_WORDS[c.type] || c.type, who(c.targetId, c.targetTag), c.targetId, c.reason, byWho(c), c.modId || '', lengthWords(c.durationMs) || '', c.notes || '', String(c.told || '').replace(/\*\*/g, '')].map(q).join(',')));
         const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
         const a = h('a', { href: url, download: `moderation-log-${new Date().toISOString().slice(0, 10)}.csv` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
         toast(`Saved ${shown.length} case${shown.length === 1 ? '' : 's'}.`);
       };
+      const plainTold = (t) => String(t || '').replace(/\*\*/g, '');
       const historyOf = (id) => r.cases.filter((c) => c.targetId === id);
       const detail = (c) => {
         const past = historyOf(c.targetId);
         const fact = (label, value) => (value == null || value === '' ? null : h('div', {}, h('span', { class: 'muted small' }, label), h('b', {}, value)));
         return h('div', { class: 'casedetail' },
           h('p', { class: 'casereason' }, c.reason || 'No reason given.'),
+          c.told ? h('div', { class: 'card' }, h('span', { class: 'muted small' }, c.dm === false ? 'Not sent (DMs to members were off). They would have been told:' : 'Exact message sent to them (DM)'), h('p', {}, plainTold(c.told))) : null,
           h('div', { class: 'facts' }, fact('When', c.at ? when(c.at) : null), fact('Member', who(c.targetId, c.targetTag)), fact('By', byWho(c)), fact('Length', lengthWords(c.durationMs)), fact('Notes', c.notes),
             fact('Their record', `${past.length} case${past.length === 1 ? '' : 's'}: ${Object.entries(past.reduce((a, x) => { a[x.type] = (a[x.type] || 0) + 1; return a; }, {})).map(([k, v]) => kindCount(v, k)).join(', ')}`),
             fact('First case', past.length ? when(past[past.length - 1].at) : null)),
@@ -669,7 +671,7 @@
         const q = S.caseFind.trim().toLowerCase().replace(/^#/, '');
         const since = Date.now() - PERIODS.find((p) => p[0] === S.casePeriod)[2];
         shown = r.cases.filter((c) => (S.caseType === 'all' || c.type === S.caseType) && (S.caseMod === 'all' || (c.modId || 'auto') === S.caseMod) && (!c.at || c.at >= since)
-          && (!q || String(c.id) === q || `${who(c.targetId, c.targetTag)} ${c.targetId} ${c.reason || ''} ${byWho(c)} ${CASE_WORDS[c.type] || c.type} ${c.notes || ''}`.toLowerCase().includes(q)));
+          && (!q || String(c.id) === q || `${who(c.targetId, c.targetTag)} ${c.targetId} ${c.reason || ''} ${byWho(c)} ${CASE_WORDS[c.type] || c.type} ${c.notes || ''} ${c.told || ''}`.toLowerCase().includes(q)));
         count.textContent = `${shown.length} of ${r.cases.length} shown${r.total > r.cases.length ? ` (${r.total} in all)` : ''}`;
         if (!shown.length) { body.replaceChildren(h('p', { class: 'muted' }, r.cases.length ? 'No case matches that.' : 'No cases yet. Nothing to worry about.')); return; }
         body.replaceChildren(h('div', { class: 'logrow loghead', 'aria-hidden': 'true' }, ['When', '#', 'What', 'Member', 'Reason', 'By'].map((x) => h('span', {}, x))),
@@ -710,7 +712,7 @@
 
   const CLOSED = { staff: 'Closed by staff', opener: 'Closed by the member', idle: 'Closed for being quiet' };
   const span = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'under a minute' : m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
-  /** Saves a ticket's transcript as a file: the styled page (the same one Good Boy 3 made), or plain text. */
+  /** Saves a ticket's transcript as a file: the styled page (the same one Good Boy version 3 made), or plain text. */
   async function saveTranscript(guild, t, html) {
     const r = await call('ticket_transcript', { guild, number: t.number, html });
     const url = URL.createObjectURL(new Blob([r.content], { type: html ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8' }));
@@ -863,7 +865,7 @@
     };
     setTimeout(again, every);
   }
-  /** Arcade and Fishing, as in Good Boy 3: the games module's settings, split into the two pages. */
+  /** Arcade and Fishing, as in version 3: the games module's settings, split into the two pages. */
   function gamesPage(title, sub, fishing) {
     return withServer(title, sub, async (guild) => {
       const r = await call('settings', { guild, module: 'games' });
@@ -885,7 +887,7 @@
       let all = [], last = 0;
       const row = (e) => h('div', { class: 'case', 'data-kind': e.kind, hidden: S.actKind !== 'all' && S.actKind !== e.kind }, h('span', { class: `dot ${ACT_DOT[e.kind] || ''}` }),
         h('div', { class: 'text' }, h('span', {}, e.text)), h('span', { class: 'muted small' }, new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })));
-      // like Good Boy 3's module health: what went wrong lately, from the same feed
+      // like Good Boy version 3's module health: what went wrong lately, from the same feed
       const health = h('div', { class: 'health' });
       const checkHealth = () => {
         const recent = all.filter((e) => e.kind === 'error' && Date.now() - e.at < 10 * 60 * 1000);
@@ -923,7 +925,7 @@
   function pageMusic() {
     return withServer('Music', 'Play songs, keep playlists and control the player', async (guild) => {
       const root = h('div', { class: 'gbm-wrap' });
-      // the page asks the way Good Boy 3's dashboard did; each request goes to the program by name
+      // the page asks the way Good Boy version 3's dashboard did; each request goes to the program by name
       const api = async (path, body) => {
         const m = /\/modules\/music\/(actions|views)\/([a-z]+)(?:\?(.*))?$/.exec(path);
         if (!m) throw new Error('The music page asked for something unknown.');
@@ -1294,7 +1296,7 @@
       return [box];
     });
   }
-  // ---- List pages (giveaways, custom commands, backups, top inviters, counting): what Good Boy 3's dashboard showed
+  // ---- List pages (giveaways, custom commands, backups, top inviters, counting): what Good Boy version 3's dashboard showed
   const LISTS = [['giveaways', 'Giveaways'], ['commands', 'Custom commands'], ['inviters', 'Top inviters'], ['counting', 'Counting'], ['backups', 'Backups']];
   function pageLists() {
     S.listTab = S.listTab || 'giveaways';
@@ -1610,7 +1612,7 @@
     return h('div', { class: 'danger-zone' }, h('div', { class: 'text' }, h('h3', {}, 'Start the economy again'), h('p', { class: 'small muted' }, 'Everyone goes back to the starting coins. The shop and settings stay. Members can also be reset one at a time with /money reset in Discord.')), btn);
   }
 
-  // Modules as Good Boy 3's dashboard shows them: a grid of app tiles in groups, each opening its own page.
+  // Modules as Good Boy version 3's dashboard shows them: a grid of app tiles in groups, each opening its own page.
   const MOD_CATS = ['Safety & support', 'Welcome & members', 'Levels & stats', 'Money', 'Games & fun', 'Social & profiles', 'Roles & messages', 'Music & voice', 'Connections', 'Tools & backup'];
   const MOD_CAT = { moderation: 0, altwatch: 0, modmail: 0, support: 0,
     'member-management': 1, invites: 1, deadchat: 1,
@@ -1679,10 +1681,10 @@
         h('div', { class: 'modtools' }, picker, h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search), seg, invite)),
       cats,
       list,
-      g.waiting ? h('p', { class: 'note' }, `${plural(g.waiting, 'more module from Good Boy 3 is', 'more modules from Good Boy 3 are')} turned on in this server. Their settings and data are kept, and each one returns as it is rebuilt.`) : null,
+      g.waiting ? h('p', { class: 'note' }, `${plural(g.waiting, 'more module from version 3 is', 'more modules from version 3 are')} turned on in this server. Their settings and data are kept, and each one returns as it is rebuilt.`) : null,
     ].filter(Boolean);
   }
-  // Panels people post from the dashboard, as in Good Boy 3: the ticket buttons and the music player.
+  // Panels people post from the dashboard, as in version 3: the ticket buttons and the music player.
   const PANELS = {
     support: { title: 'Post the ticket panel', about: 'The buttons members press to open a ticket. Post it again after adding your own ticket types.', wording: true },
     music: { title: 'Post the music player', about: 'The player with buttons. Posting it again moves it to the new channel.', wording: false },
@@ -2045,30 +2047,30 @@
       const ready = S.swOk.stopped && S.swOk.token && !st.running;
       let asked = false;
       box.replaceChildren(...[
-        h('div', { class: 'stats' }, tile(st.v3?.servers, 'Servers in Good Boy 3'), tile(st.v3?.records, 'Saved records in Good Boy 3'), tile(st.v4?.servers, 'Servers in Good Boy 4'), tile(st.v4?.records, 'Saved records in Good Boy 4')),
-        h('div', { class: 'card pad' }, h('h2', {}, st.found ? 'Where Good Boy 3\'s data is' : 'Good Boy 3\'s data was not found'),
-          st.found ? h('p', { class: 'muted small' }, st.folder) : h('p', { class: 'muted' }, `Looked in ${st.looked_in || 'the usual place'}. If Good Boy 3 keeps its data somewhere else, paste the folder that holds the file eclipse.db (it is usually called bot-data).`),
+        h('div', { class: 'stats' }, tile(st.v3?.servers, 'Servers in version 3'), tile(st.v3?.records, 'Saved records in version 3'), tile(st.v4?.servers, 'Servers now'), tile(st.v4?.records, 'Saved records now')),
+        h('div', { class: 'card pad' }, h('h2', {}, st.found ? 'Where the version 3 data is' : 'The version 3 data was not found'),
+          st.found ? h('p', { class: 'muted small' }, st.folder) : h('p', { class: 'muted' }, `Looked in ${st.looked_in || 'the usual place'}. If Good Boy version 3 keeps its data somewhere else, paste the folder that holds the file eclipse.db (it is usually called bot-data).`),
           (() => { const inp = h('input', { type: 'text', placeholder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data', spellcheck: 'false', style: { width: '100%' } });
             return h('div', { class: 'field' }, h('label', {}, st.found ? 'Use a different folder' : 'Folder with eclipse.db'), inp, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { st = await call('v3_folder_set', { path: inp.value }); toast('Found it.'); paint(); }) }, 'Use this folder'))); })()),
-        step(1, 'Copy your Good Boy 3 data', h('p', { class: 'muted' }, 'This only reads Good Boy 3\'s data; nothing there is changed, and Good Boy 3 keeps working. Copy again any time to bring in what happened since. Whatever Good Boy 4 has now is set aside in a dated folder, never deleted.'),
-          st.running ? h('p', { class: 'note warn' }, 'Good Boy 4 is running. Stop it on Home first.') : null,
+        step(1, 'Copy your version 3 data', h('p', { class: 'muted' }, 'This only reads the version 3 data; nothing there is changed, and Good Boy version 3 keeps working. Copy again any time to bring in what happened since. Whatever Good Boy has now is set aside in a dated folder, never deleted.'),
+          st.running ? h('p', { class: 'note warn' }, 'Good Boy is running. Stop it on Home first.') : null,
           h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', disabled: !st.found || st.running, onclick: (e) => {
             const b = e.currentTarget;
-            if (st.v4 && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Set my current copy aside and copy again?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Copy my Good Boy 3 data again'; }, 6000); return; }
+            if (st.v4 && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Set my current copy aside and copy again?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Copy my version 3 data again'; }, 6000); return; }
             busy(b, async () => { const r = await call('v3_recopy'); checked = null; toast(r.kept ? `Copied. The previous copy is kept in ${r.kept}` : 'Copied.'); await load(); });
-          } }, st.v4 ? 'Copy my Good Boy 3 data again' : 'Copy my Good Boy 3 data'))),
-        step(2, 'Check the copy', h('p', { class: 'muted' }, 'Compares every table in Good Boy 3 with the copy. More rows in the copy is fine (new activity). Fewer or missing means something did not carry across.'),
+          } }, st.v4 ? 'Copy my version 3 data again' : 'Copy my version 3 data'))),
+        step(2, 'Check the copy', h('p', { class: 'muted' }, 'Compares every table in version 3 with the copy. More rows in the copy is fine (new activity). Fewer or missing means something did not carry across.'),
           h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', disabled: !st.v4 || !st.found, onclick: (e) => busy(e.currentTarget, async () => { checked = await call('v3_check'); paint(); }) }, 'Check the copy')),
-          checked ? [h('p', { class: checked.problems || !checked.v3_ok || !checked.v4_ok ? 'msg bad' : 'msg good' }, !checked.v3_ok || !checked.v4_ok ? 'One of the databases did not pass its own integrity check. Do not switch yet.' : checked.problems ? `${plural(checked.problems, 'table has', 'tables have')} fewer rows than Good Boy 3 (listed below).` : `Everything from Good Boy 3 is in the copy (${plural(checked.rows.length, 'table', 'tables')} checked).`),
-            checked.rows.some((r) => r.state !== 'same') ? h('div', { class: 'list' }, checked.rows.filter((r) => r.state !== 'same').map((r) => h('div', { class: 'case' }, h('div', { class: 'text' }, h('b', {}, r.table), h('p', { class: 'muted small' }, `Good Boy 3: ${r.v3.toLocaleString()} · Good Boy 4: ${r.v4 == null ? 'missing' : r.v4.toLocaleString()} · ${{ fewer: 'fewer in the copy', missing: 'not in the copy', more: 'more in the copy (new activity)' }[r.state]}`))))) : null] : null),
+          checked ? [h('p', { class: checked.problems || !checked.v3_ok || !checked.v4_ok ? 'msg bad' : 'msg good' }, !checked.v3_ok || !checked.v4_ok ? 'One of the databases did not pass its own integrity check. Do not switch yet.' : checked.problems ? `${plural(checked.problems, 'table has', 'tables have')} fewer rows than Good Boy version 3 (listed below).` : `Everything from version 3 is in the copy (${plural(checked.rows.length, 'table', 'tables')} checked).`),
+            checked.rows.some((r) => r.state !== 'same') ? h('div', { class: 'list' }, checked.rows.filter((r) => r.state !== 'same').map((r) => h('div', { class: 'case' }, h('div', { class: 'text' }, h('b', {}, r.table), h('p', { class: 'muted small' }, `Version 3: ${r.v3.toLocaleString()} · Now: ${r.v4 == null ? 'missing' : r.v4.toLocaleString()} · ${{ fewer: 'fewer in the copy', missing: 'not in the copy', more: 'more in the copy (new activity)' }[r.state]}`))))) : null] : null),
         step(3, 'Switch over', h('p', { class: 'muted' }, 'Two programs must never run the same bot at once: members would get every answer twice. Tick both, then start.'),
-          tick('stopped', 'Good Boy 3 is closed completely (not just minimised).'), tick('token', 'Settings has the token of the bot I want Good Boy 4 to be.'),
-          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', disabled: !ready, onclick: (e) => busy(e.currentTarget, async () => { await call('bot_start'); toast('Good Boy 4 is starting. Watch Home for the green light.'); await refresh(); await load(); }) }, st.running ? 'Good Boy 4 is running' : 'Start Good Boy 4 now'))),
-        step(4, 'Going back to Good Boy 3', h('p', { class: 'muted' }, 'Stop Good Boy 4 on Home, close this app, and open Good Boy 3 again. Its data was never changed, so it carries on where it was. Anything members earned or did while Good Boy 4 was running stays in Good Boy 4\'s copy and will not appear in Good Boy 3.'))].filter(Boolean));
+          tick('stopped', 'Good Boy version 3 is closed completely (not just minimised).'), tick('token', 'Settings has the token of the bot I want this Good Boy to run.'),
+          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', disabled: !ready, onclick: (e) => busy(e.currentTarget, async () => { await call('bot_start'); toast('Good Boy is starting. Watch Home for the green light.'); await refresh(); await load(); }) }, st.running ? 'Good Boy is running' : 'Start Good Boy now'))),
+        step(4, 'Going back to version 3', h('p', { class: 'muted' }, 'Stop Good Boy on Home, close this app, and open Good Boy version 3 again. Its data was never changed, so it carries on where it was. Anything members earned or did while this version was running stays in this copy and will not appear in version 3.'))].filter(Boolean));
       void asked;
     }
     load().catch((e) => box.replaceChildren(h('div', { class: 'card note' }, e.message || String(e))));
-    return [h('div', { class: 'head' }, h('h1', {}, 'From Good Boy 3'), h('p', { class: 'muted' }, 'Try Good Boy 4 on a copy of your data, check it, and switch when you are happy. You can always go back.')), box];
+    return [h('div', { class: 'head' }, h('h1', {}, 'From version 3'), h('p', { class: 'muted' }, 'Try the new version on a copy of your data, check it, and switch when you are happy. You can always go back.')), box];
   }
 
   // ---- Check-up: what would stop the bot working, in plain words
@@ -2086,7 +2088,7 @@
   }
 
   // ---- Phone and web: the same dashboard in a browser and as an app on iPhone and Android
-  /** The licence (the same keys Good Boy 3 uses): who it is for, what it unlocks, paste or remove one. */
+  /** The licence (the same keys Good Boy version 3 uses): who it is for, what it unlocks, paste or remove one. */
   /** The bot's name, picture, banner and description on Discord. Free: the Good Boy look, kept in place. Licence: your own. */
   function brandCard() {
     const slot = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Looking at your bot…'));
@@ -2143,7 +2145,7 @@
       : l.ok ? h('p', {}, h('b', {}, 'Licence active'), l.to ? ` for ${l.to}` : '', ` · ends ${ends} · unlocks ${l.features.map((f) => ({ whitelabel: 'your own bot name and pictures', supporter: 'supporter perks' })[f] ?? f).join(', ') || 'nothing'}`)
       : h('p', { class: 'warn' }, l.error || 'This licence does not work.');
     return h('div', { class: 'card' }, h('h2', {}, 'Licence'), status,
-      h('p', { class: 'muted small' }, 'A licence from Good Boy 3 carries over by itself because the bot and its token stay the same.'),
+      h('p', { class: 'muted small' }, 'A licence from version 3 carries over by itself because the bot and its token stay the same.'),
       h('div', { class: 'btns' }, box,
         h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, () => save(box.value, 'Licence saved.')) }, 'Save'),
         ...(l.has_key ? [h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => save('', 'Licence removed.')) }, 'Remove')] : []),
@@ -2205,18 +2207,18 @@
       h('div', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small path' }, o.data_folder),
         h('div', { class: 'btns' }, h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => call('open', { what: 'data' })) }, 'Open folder'),
           h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); const file = await call('backup_now', { stamp: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` }); toast(`Backed up to ${file}`); }) }, 'Back up now'),
-          !window.GB.web ? h('button', { class: 'btn quiet', type: 'button', title: 'Use this if Good Boy 4 shows old levels or coins instead of what Good Boy 3 had', onclick: (e) => confirmInline(e.currentTarget, 'This puts Good Boy 3\'s data here in place of what this app holds now. What is here now is kept in a dated folder, not deleted. The bot is stopped for a moment.', 'Copy it again', async () => {
+          !window.GB.web ? h('button', { class: 'btn quiet', type: 'button', title: 'Use this if Good Boy shows old levels or coins instead of what Good Boy version 3 had', onclick: (e) => confirmInline(e.currentTarget, 'This puts the version 3 data here in place of what this app holds now. What is here now is kept in a dated folder, not deleted. The bot is stopped for a moment.', 'Copy it again', async () => {
             try { await call('bot_stop'); } catch { /* not running */ }
-            try { const r = await call('v3_recopy'); toast(r.kept ? `Copied Good Boy 3's data. The old data is kept in ${r.kept}` : 'Copied Good Boy 3\'s data.'); } catch (err) { toast(err.message || String(err), true); }
+            try { const r = await call('v3_recopy'); toast(r.kept ? `Copied the version 3 data. The old data is kept in ${r.kept}` : 'Copied the version 3 data.'); } catch (err) { toast(err.message || String(err), true); }
             try { await call('bot_start'); } catch { /* the Home page says why */ }
             await refresh(); draw();
-          }) }, 'Copy Good Boy 3\'s data again') : null,
+          }) }, 'Copy the version 3 data again') : null,
           h('button', { class: 'btn quiet', type: 'button', onclick: () => { S.topic = 'data'; go('help'); } }, 'About backups'))),
     ];
   }
 
   /** What changed in this version, from the change notes that come with the program. */
-  /** Updates: what is installed, whether a newer Good Boy 4 is out, and one button to install it. */
+  /** Updates: what is installed, whether a newer Good Boy is out, and one button to install it. */
   function pageUpdates() {
     const box = h('div', { class: 'stack' });
     const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
@@ -2247,14 +2249,27 @@
     };
     paint();
     call('update_check').then((r) => { S.upd = r; paint(); }, () => { /* the last answer stays */ });
-    return [h('div', { class: 'head' }, h('h1', {}, 'Updates'), h('p', { class: 'muted' }, 'Keep Good Boy 4 current without downloading anything.')), box];
+    return [h('div', { class: 'head' }, h('h1', {}, 'Updates'), h('p', { class: 'muted' }, 'Keep Good Boy current without downloading anything.')), box];
   }
   function pageWhatsNew() {
     const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then((r) => {
-      const line = (t) => /^\s*[-*] /.test(t) ? h('li', {}, t.replace(/^\s*[-*] /, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')) : null;
-      box.replaceChildren(...r.sections.map((s, i) => h('details', { class: 'card', open: i < 3 }, h('summary', {}, h('b', {}, s.title)),
-        h('ul', {}, s.body.split('\n').map(line).filter(Boolean)))));
+      // **bold** and `code` inside a line, as page elements (never as HTML)
+      const inline = (t) => t.split(/(\*\*.+?\*\*|`[^`]+`)/).filter(Boolean).map((p) => p.startsWith('**') && p.endsWith('**') && p.length > 4 ? h('b', {}, inline(p.slice(2, -2))) : p.startsWith('`') && p.endsWith('`') && p.length > 2 ? h('code', {}, p.slice(1, -1)) : p);
+      // paragraphs, "### topic" headings and "- " lists
+      const blocks = (body) => {
+        const out = []; let list = null;
+        for (const raw of body.split('\n')) {
+          const t = raw.trim();
+          if (!t) { list = null; continue; }
+          if (/^[-*] /.test(t)) { if (!list) { list = h('ul', {}); out.push(list); } list.append(h('li', {}, inline(t.slice(2)))); continue; }
+          list = null;
+          if (t.startsWith('### ')) out.push(h('h3', { class: 'news-topic' }, inline(t.slice(4))));
+          else if (!t.startsWith('<!--')) out.push(h('p', {}, inline(t)));
+        }
+        return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
+      };
+      box.replaceChildren(...r.sections.map((s, i) => h('details', { class: 'card news', open: i < 2 }, h('summary', {}, h('b', {}, s.title)), blocks(s.body))));
     }, (e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))));
     return [h('div', { class: 'head' }, h('h1', {}, "What's new"), h('p', { class: 'muted' }, `Good Boy ${(S.o && S.o.version) || ''} and what came with each update`)), box];
   }
@@ -2305,8 +2320,8 @@
     ];
   }
 
-  // the same names and order as the Good Boy 3 dashboard, so nobody has to learn a new map
-  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From Good Boy 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
+  // the same names and order as the Good Boy version 3 dashboard, so nobody has to learn a new map
+  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
     access: ['Access', () => window.GBAccess.page(accessKit()), 'Bot'], support: ['Support', () => window.GBAccess.supportPage(accessKit()), 'Bot'] };
   // what the Access and Support pages (access.js) use from here
   const accessKit = () => ({ h, call, toast, busy, bot: (what) => window.GBApp.bot(what) });
@@ -2364,10 +2379,10 @@
     caseItems: (el) => (S.page === 'cases' && S.caseMenu ? S.caseMenu(el) : []),
     toast,
   };
-  // On the web some things stay on the computer (tokens, the move from Good Boy 3, this computer's settings), and only the
+  // On the web some things stay on the computer (tokens, the move from version 3, this computer's settings), and only the
   // person who runs the bot sees the bot's own controls.
   function visiblePages() {
-    // the move from Good Boy 3 happens by itself now, so its page is not in the menu
+    // the move from version 3 happens by itself now, so its page is not in the menu
     // Access and Support are web pages: the owner's list of who else comes in, and a Basic Ghost Labs support visit
     const all = Object.keys(PAGES).filter((id) => !['switch', 'access', 'support'].includes(id));
     if (!window.GB.web) return all;

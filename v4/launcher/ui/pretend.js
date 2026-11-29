@@ -1,4 +1,4 @@
-// Basic Ghost Labs - Good Boy 4. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+// Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 // A pretend bot for looking at the screens in a browser. Nothing here talks to Discord or saves anything.
 // Add ?first to the address to see the first run, ?old to pretend Good Boy 3 data was found.
 'use strict';
@@ -335,7 +335,7 @@
     update_status: async () => ({ current: '4.0.1', available: { version: '4.0.2', notes: '- A small fix.', size: 31457280 }, percent: null, can_install: true }),
     update_check: async () => { await wait(300); return { current: '4.0.1', available: { version: '4.0.2', notes: '- A small fix.', size: 31457280 }, percent: null, can_install: true }; },
     update_install: async () => { await wait(600); return { version: '4.0.2' }; },
-    whatsnew: async () => { await wait(100); return { version: '4.0.0', sections: [{ title: 'Colour pickers', body: '- A real colour picker in the dashboard.\n- Swatches in Discord.' }, { title: 'Ticket search and transcripts', body: '- Search every ticket.' }] }; },
+    whatsnew: async () => { await wait(100); return { version: '4.1.1', sections: [{ title: '4.1.1', body: '**`/rank` works again.** It stopped with "something went wrong".\n\n**The phone dashboard uses the whole screen again.**' }, { title: '4.0.0', body: '**Good Boy, rebuilt.** The same bot, written again for speed.\n\n### Colour pickers\n- A real colour picker in the dashboard.\n- Swatches in Discord.' }] }; },
     announce_restart: async () => { await wait(200); return 2; },
     brand_status: async () => { await wait(150); return { licensed: false, name: 'Test Bot', description: '', missing: ['avatar', 'banner'], done: false, good_boy_name: 'Good Boy' }; },
     brand_keep: async () => { await wait(300); return { changed: ['avatar', 'banner'], problems: {} }; },

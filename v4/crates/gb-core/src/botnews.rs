@@ -61,6 +61,31 @@ pub fn sections(text: &str) -> Vec<(String, String)> {
     }
     out.into_iter().map(|(v, l)| (v, l.join("\n").trim().to_string())).collect()
 }
+/// The What's new page's sections: one per version, newest first. Topic headings (`## Music: ...`) that follow a
+/// version belong to it and are kept in its body as `### Topic` lines; the members-only summary is left out.
+pub fn by_version(text: &str) -> Vec<(String, String)> {
+    let is_version = |t: &str| t.chars().next().is_some_and(|c| c.is_ascii_digit()) && !t.contains(' ');
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    let mut members = false;
+    for raw in text.lines() {
+        let t = raw.trim();
+        let low = t.to_lowercase();
+        if low == "<!-- members -->" { members = true; continue; }
+        if low == "<!-- /members -->" { members = false; continue; }
+        if members { continue; }
+        if let Some(head) = t.strip_prefix("## ").map(str::trim).filter(|v| !v.is_empty()) {
+            if is_version(head) { out.push((head.to_string(), Vec::new())); continue; }
+            if let Some(cur) = out.last_mut() { cur.1.push(String::new()); cur.1.push(format!("### {head}")); continue; }
+        }
+        if let Some(cur) = out.last_mut() { cur.1.push(raw.trim_end().to_string()); }
+    }
+    out.into_iter().map(|(v, l)| {
+        // the closing note under the last version is about this file, not about Good Boy
+        let body = l.join("\n");
+        let body = body.split("\nPrototype, not for distribution.").next().unwrap_or("").trim().to_string();
+        (v, body)
+    }).collect()
+}
 /// The members part of a section (between the members markers), or None.
 pub fn member_notes(body: &str) -> Option<String> {
     let low = body.to_lowercase();
@@ -164,7 +189,17 @@ impl BotNews<'_> {
     pub fn started(&self, version: &str, changelog: &str, modules: &[(&str, &str)], now: i64) -> Vec<Action> {
         let mut out = Vec::new();
         let d = self.data();
-        match d.get("lastVersion").and_then(|v| v.as_str().map(str::to_string)) {
+        // No version remembered yet: bot news was set up since the bot last started (it only looks at start), so the
+        // version it is starting now is news when an admin channel is waiting for it. Otherwise this is a first run,
+        // which only remembers where things are, as in Good Boy 3.
+        let remembered = d.get("lastVersion").and_then(|v| v.as_str().map(str::to_string));
+        let remembered = match remembered {
+            None if self.channel("adminChannel").is_some() || self.channel("announceChannel").is_some() => {
+                sections(changelog).into_iter().map(|(v, _)| v).filter(|v| newer(v, version).is_lt()).max_by(|a, b| newer(a, b)).or(Some("0.0.0".into()))
+            }
+            other => other,
+        };
+        match remembered {
             None => d.set("lastVersion", &json!(version)),
             Some(last) if newer(version, &last).is_gt() => {
                 d.set("lastVersion", &json!(version)); // before posting: a failed post must not repeat on every restart
@@ -275,5 +310,20 @@ impl BotNews<'_> {
         let mut out = private(format!("✅ Posted your version by <@{}>.", ev.member.id));
         out.extend(posted);
         out
+    }
+}
+
+#[cfg(test)]
+mod whats_new_tests {
+    use super::*;
+    #[test]
+    fn every_version_has_notes_and_topics_stay_with_their_version() {
+        let all = by_version(CHANGELOG);
+        assert!(all.len() >= 3, "{all:?}");
+        for (v, body) in &all { assert!(!body.trim().is_empty(), "{v} has no notes"); }
+        assert!(all.iter().all(|(v, _)| v.chars().next().unwrap().is_ascii_digit()), "only versions are sections");
+        let four = &all.iter().find(|(v, _)| v == "4.0.0").unwrap().1;
+        assert!(four.contains("### Colour pickers"));
+        assert!(!four.contains("<!--"));
     }
 }

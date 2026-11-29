@@ -1,9 +1,10 @@
-//! Basic Ghost Labs - Good Boy 4. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 //!
 //! The bot's brain, kept apart from Discord. Things that happen arrive as plain events (`event`), modules decide
 //! what to do, and what they want done comes back as plain actions. The Discord connection is a thin layer
 //! around this (the `gb-discord` crate), which is what lets every rule here be tested without Discord.
 
+pub mod about;
 pub mod activity;
 pub mod colours;
 pub mod roster;
@@ -47,6 +48,8 @@ pub mod community;
 pub mod gallery;
 pub mod setup;
 pub mod guide;
+pub mod info;
+pub mod migrate;
 pub mod levels;
 pub mod logs;
 pub mod messages;

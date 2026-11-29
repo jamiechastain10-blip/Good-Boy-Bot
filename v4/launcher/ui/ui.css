@@ -1,4 +1,4 @@
-/* Basic Ghost Labs - Good Boy 4. Copyright (c) 2026 Basic Ghost Labs. All rights reserved. */
+/* Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved. */
 /* The one look for the launcher, the website and the phone. Every screen is built from the parts in this file:
    one button, one toggle, one field, one card. Motion is 0.15s with no bounce. */
 :root{
@@ -543,3 +543,11 @@ details.fold > .card > h3{display:none}
   .side .navfold{display:none}
   .side .navsub,.side .navsub[hidden]{display:contents!important}
 }
+
+/* What's new: one card per version, with paragraphs, topics and lists */
+.card.news{gap:12px}
+.card.news > summary{cursor:pointer}
+.card.news > p{margin:0;line-height:1.55}
+.card.news > ul{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+.card.news > .news-topic{margin:10px 0 0;font-size:1rem}
+.card.news code{font-size:.82em;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--line) 60%,transparent)}

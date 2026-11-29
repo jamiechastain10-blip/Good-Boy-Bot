@@ -310,9 +310,9 @@ impl Desk {
         if parts.is_empty() { return Ok(json!({ "changed": [], "problems": {} })); }
         let (results, got) = crate::brand::apply(&http, crate::brand::API, &token, &parts, &cur).await;
         let mut next = self.prefs();
-        if got.avatar.is_some() { next.brand_applied.avatar = got.avatar; }
-        if got.banner.is_some() { next.brand_applied.banner = got.banner; }
-        if got.icon.is_some() { next.brand_applied.icon = got.icon; }
+        if got.avatar.is_some() { next.brand_applied.avatar = got.avatar; next.brand_applied.avatar_art = got.avatar_art; }
+        if got.banner.is_some() { next.brand_applied.banner = got.banner; next.brand_applied.banner_art = got.banner_art; }
+        if got.icon.is_some() { next.brand_applied.icon = got.icon; next.brand_applied.icon_art = got.icon_art; }
         self.write_prefs(next)?;
         let problems: serde_json::Map<String, Value> = results.iter().filter_map(|(k, r)| r.as_ref().err().map(|e| (k.clone(), json!(e)))).collect();
         let changed: Vec<&String> = results.iter().filter(|(_, r)| r.is_ok()).map(|(k, _)| k).collect();
@@ -391,7 +391,7 @@ impl Desk {
         // The move brings Good Boy 3's data across, even when this computer already holds Good Boy 4 data from a test
         // build: that is set aside (kept in "before-the-move"), never used instead and never deleted.
         let from = Some(PathBuf::from(&h.data)).filter(|d| !h.data.is_empty() && d.join("eclipse.db").is_file()).or_else(|| self.old_data())
-            .ok_or("Good Boy 3's data could not be found, so nothing was changed.")?;
+            .ok_or("The version 3 data could not be found, so nothing was changed.")?;
         self.replace_with_3x(from, "before-the-move")?;
         self.token_save(&h.token).await?;
         if !h.license.is_empty() { let _ = self.licence_set(&h.license); }
@@ -404,12 +404,12 @@ impl Desk {
         for _ in 0..240 {
             match self.runner.live().phase {
                 crate::runner::Phase::Online => return crate::handoff::mark_started(&h.marker),
-                crate::runner::Phase::Problem => { let why = self.runner.live().problem.unwrap_or_default(); self.stop().await; return Err(format!("Good Boy 4 could not come online: {why}")); }
+                crate::runner::Phase::Problem => { let why = self.runner.live().problem.unwrap_or_default(); self.stop().await; return Err(format!("Good Boy could not come online: {why}")); }
                 _ => tokio::time::sleep(std::time::Duration::from_millis(500)).await,
             }
         }
         self.stop().await;
-        Err("Good Boy 4 did not come online in time.".into())
+        Err("Good Boy did not come online in time.".into())
     }
 
     /// A licence Good Boy 3's app kept is taken over once (when there is none yet), so it carries over with the data.
@@ -421,6 +421,12 @@ impl Desk {
         next.licence_looked = true;
         if let Some(key) = crate::licence::read_3x_licence(&from) { next.licence = key; }
         let _ = self.write_prefs(next);
+    }
+
+    /// Lets go of the open database, so the next call to `bot` opens whatever is in the data folder now.
+    fn forget_bot(&self) {
+        let held = self.bot.lock().unwrap_or_else(|p| p.into_inner()).take();
+        drop(held);
     }
 
     /// The bot over this install's data, opened once and shared with the connection to Discord, so a setting
@@ -471,7 +477,7 @@ impl Desk {
         let typed = PathBuf::from(path.trim().trim_matches('"'));
         let candidates = [typed.clone(), typed.join("bot-data"), typed.parent().map(PathBuf::from).unwrap_or_default()];
         let dir = if typed.file_name().is_some_and(|n| n == "eclipse.db") { typed.parent().map(PathBuf::from) } else { candidates.into_iter().find(|d| d.join("eclipse.db").is_file()) };
-        let dir = dir.filter(|d| d.join("eclipse.db").is_file()).ok_or("There is no eclipse.db in that folder. Good Boy 3 keeps it in a folder called bot-data (usually inside AppData\\Roaming\\Good Boy). Paste that folder's path.")?;
+        let dir = dir.filter(|d| d.join("eclipse.db").is_file()).ok_or("There is no eclipse.db in that folder. Good Boy version 3 keeps it in a folder called bot-data (usually inside AppData\\Roaming\\Good Boy). Paste that folder's path.")?;
         Store::open_read_only(dir.join("eclipse.db")).and_then(|s| s.summary()).map_err(|e| format!("That database could not be read: {e}"))?;
         std::fs::create_dir_all(&self.folders.data).map_err(text)?;
         std::fs::write(self.folders.data.join("v3-folder.txt"), dir.display().to_string()).map_err(text)?;
@@ -497,11 +503,11 @@ impl Desk {
         if let Some(p) = live.problem.as_ref().filter(|_| live.phase == crate::Phase::Online) { add("warn", "Connection", p.clone()); }
         // the data
         match Store::open_read_only(self.db_file()) {
-            Err(_) => add("bad", "Data", "There is no database yet. Use the From Good Boy 3 page to copy yours, or start fresh.".into()),
+            Err(_) => add("bad", "Data", "There is no database yet. Use the From version 3 page to copy yours, or start fresh.".into()),
             Ok(st) => {
                 match st.integrity_ok() { Ok(()) => {}, Err(e) => add("bad", "Data", format!("The database did not pass its own check: {e}. Do not use it; restore a copy.")) }
                 match st.summary() {
-                    Ok(sum) if sum.records == 0 && sum.servers == 0 => add("warn", "Data", "The database is empty: no servers and no saved records. If you came from Good Boy 3, open From Good Boy 3 and copy your data.".into()),
+                    Ok(sum) if sum.records == 0 && sum.servers == 0 => add("warn", "Data", "The database is empty: no servers and no saved records. If you came from version 3, open From version 3 and copy your data.".into()),
                     Ok(sum) => add("good", "Data", format!("{} server{}, {} saved record{}.", sum.servers, if sum.servers == 1 { "" } else { "s" }, sum.records, if sum.records == 1 { "" } else { "s" })),
                     Err(e) => add("bad", "Data", format!("The database could not be read: {e}")),
                 }
@@ -554,15 +560,19 @@ impl Desk {
     /// now is moved into a dated folder first, never deleted, and Good Boy 3's own data is only read.
     pub fn v3_recopy(&self) -> Result<Value, String> {
         if self.runner.is_running() {
-            return Err("Stop Good Boy 4 first (Home > Stop), then copy again.".into());
+            return Err("Stop Good Boy first (Home > Stop), then copy again.".into());
         }
-        let from = self.old_data().ok_or("Good Boy 3's data was not found on this computer.")?;
+        let from = self.old_data().ok_or("The version 3 data was not found on this computer.")?;
         self.replace_with_3x(from, "before-recopy")
     }
     /// Puts a copy of Good Boy 3's data in place of whatever Good Boy 4 holds. What is there now is moved into a dated
     /// folder called `folder` first, never deleted; if the copy fails it is all put back. Good Boy 3's own data is only read.
     fn replace_with_3x(&self, from: PathBuf, folder: &str) -> Result<Value, String> {
         let data = &self.folders.data;
+        // The app keeps one connection to the database open (see `bot`). It has to be let go first: on Windows an open
+        // database cannot be moved aside at all, and anywhere else the app would carry on reading the copy that was
+        // just set aside, so the bot would start on the old data. The next call opens the new copy.
+        self.forget_bot();
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let aside = data.join(folder).join(stamp.to_string());
         let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -572,7 +582,7 @@ impl Desk {
                 if name.to_string_lossy().starts_with("eclipse.db") && e.path().is_file() {
                     std::fs::create_dir_all(&aside).map_err(text)?;
                     let to = aside.join(&name);
-                    std::fs::rename(e.path(), &to).map_err(|e| format!("Good Boy 4's data could not be set aside: {e}. Nothing was changed."))?;
+                    std::fs::rename(e.path(), &to).map_err(|e| format!("The current data could not be set aside: {e}. Nothing was changed."))?;
                     moved.push((to, e.path()));
                 }
             }
@@ -581,15 +591,15 @@ impl Desk {
             Ok(r) => Ok(json!({ "servers": r.summary.servers, "settings": r.summary.settings, "records": r.summary.records, "kept": if moved.is_empty() { Value::Null } else { json!(aside.display().to_string()) } })),
             Err(e) => {
                 for (from_back, to_back) in moved { let _ = std::fs::rename(from_back, to_back); } // put everything back
-                Err(format!("Your Good Boy 3 data could not be copied: {e}. Your Good Boy 4 data is as it was."))
+                Err(format!("Your version 3 data could not be copied: {e}. The current data is as it was."))
             }
         }
     }
     /// Good Boy 3's data against the copy, table by table: what carried across, and what is different.
     pub fn v3_check(&self) -> Result<Value, String> {
-        let old = self.old_data().ok_or("Good Boy 3's data was not found on this computer.")?;
+        let old = self.old_data().ok_or("The version 3 data was not found on this computer.")?;
         let a = Store::open_read_only(old.join("eclipse.db")).map_err(text)?;
-        let b = Store::open_read_only(self.db_file()).map_err(|_| "Good Boy 4 has no data yet. Copy Good Boy 3's data first.".to_string())?;
+        let b = Store::open_read_only(self.db_file()).map_err(|_| "Good Boy has no data yet. Copy the version 3 data first.".to_string())?;
         let (sa, sb) = (a.summary().map_err(text)?, b.summary().map_err(text)?);
         let mut rows = Vec::new();
         for (t, n) in &sa.tables {
@@ -636,7 +646,7 @@ impl Desk {
         }
         match self.old_data().filter(|_| copy) {
             Some(from) => {
-                let r = import_3x(&from, &self.folders.data).map_err(|e| format!("Your Good Boy 3 data could not be copied: {e}. Nothing was changed."))?;
+                let r = import_3x(&from, &self.folders.data).map_err(|e| format!("Your version 3 data could not be copied: {e}. Nothing was changed."))?;
                 Ok(json!({ "how": "copied", "from": from.display().to_string(), "servers": r.summary.servers, "modules_on": r.summary.modules_on, "settings": r.summary.settings, "records": r.summary.records, "files": r.files }))
             }
             None => {
@@ -805,7 +815,7 @@ impl Desk {
     }
     pub fn module_set(&self, guild: &str, module: &str, on: bool) -> Result<(), String> {
         if !MODULES.iter().any(|m| m.id == module) {
-            return Err("This build of Good Boy 4 does not have that module yet.".into());
+            return Err("This version of Good Boy does not have that module yet.".into());
         }
         let bot = self.bot()?;
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
@@ -1113,14 +1123,9 @@ impl Desk {
         if let Err(e) = started { if self.prefs().start_with_app { let _ = self.start(); } return Err(e); }
         Ok(json!({ "version": rel.version }))
     }
-    /// What changed, newest first: {version, sections: [{title, body}]} from this build's change notes.
+    /// What changed, newest first: {version, sections: [{title, body}]}, one section per version, from this build's change notes.
     pub fn whatsnew(&self) -> Value {
-        let mut sections: Vec<(String, Vec<&str>)> = Vec::new();
-        for line in gb_core::botnews::CHANGELOG.lines() {
-            if let Some(title) = line.strip_prefix("## ").map(str::trim).filter(|t| !t.is_empty()) { sections.push((title.to_string(), Vec::new())); }
-            else if let Some(cur) = sections.last_mut() { cur.1.push(line); }
-        }
-        let list: Vec<Value> = sections.into_iter().take(40).map(|(t, b)| json!({ "title": t, "body": b.join("\n").trim() })).collect();
+        let list: Vec<Value> = gb_core::botnews::by_version(gb_core::botnews::CHANGELOG).into_iter().take(40).map(|(t, b)| json!({ "title": t, "body": b })).collect();
         json!({ "version": gb_core::botnews::VERSION, "sections": list })
     }
     /// A ticket's transcript as a file: {file, content}. `html`: the styled page; otherwise plain text.
@@ -1435,7 +1440,25 @@ mod tests {
         assert!(std::path::Path::new(&kept).join("eclipse.db").is_file());
         assert!(d.db_file().is_file());
         assert_eq!(d.v3_check().unwrap()["problems"], 0);
-        assert!(old.join("eclipse.db").is_file(), "Good Boy 3's own data is untouched");
+        assert!(old.join("eclipse.db").is_file(), "Good Boy version 3's own data is untouched");
+    }
+
+    #[test]
+    fn copying_again_while_the_app_has_its_data_open_uses_the_new_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let old = tmp.path().join("appdata").join("Good Boy").join("bot-data");
+        std::fs::create_dir_all(&old).unwrap();
+        { let v3 = Store::create(old.join("eclipse.db")).unwrap(); v3.data_set("g1", "community", "who", &json!("first")).unwrap(); }
+        let d = Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("appdata")) });
+        assert_eq!(d.setup_data(true).unwrap()["how"], "copied");
+        // any page of the app opens the bot's database and keeps it open
+        let seen = { let b = d.bot().unwrap(); let v = b.db.get().data_get("g1", "community", "who").unwrap(); v };
+        assert_eq!(seen, Some(json!("first")));
+        // Good Boy 3 carries on, then the data is copied again
+        { let v3 = Store::open(old.join("eclipse.db")).unwrap(); v3.data_set("g1", "community", "who", &json!("second")).unwrap(); }
+        d.v3_recopy().unwrap();
+        let now = { let b = d.bot().unwrap(); let v = b.db.get().data_get("g1", "community", "who").unwrap(); v };
+        assert_eq!(now, Some(json!("second")), "the bot reads the new copy, not the one set aside");
     }
 
     #[test]
@@ -1452,12 +1475,12 @@ mod tests {
         assert_eq!(d.setup_data(true).unwrap()["how"], "kept", "this is the situation that used to win");
         let r = d.replace_with_3x(old.clone(), "before-the-move").unwrap();
         let now = Store::open_read_only(d.db_file()).unwrap();
-        assert_eq!(now.data_get("g1", "community", "who").unwrap(), Some(json!("good boy 3")), "Good Boy 3's data is what Good Boy 4 holds now");
+        assert_eq!(now.data_get("g1", "community", "who").unwrap(), Some(json!("good boy 3")), "The version 3 data is what Good Boy 4 holds now");
         let kept = r["kept"].as_str().expect("the test build's data is kept, not deleted");
         assert!(kept.contains("before-the-move"));
         let aside = Store::open_read_only(std::path::Path::new(kept).join("eclipse.db")).unwrap();
         assert_eq!(aside.data_get("g1", "community", "who").unwrap(), Some(json!("old test build")), "and it can be got back");
-        assert!(old.join("eclipse.db").is_file(), "Good Boy 3's own data is untouched");
+        assert!(old.join("eclipse.db").is_file(), "Good Boy version 3's own data is untouched");
         // a Good Boy 3 folder that cannot be copied leaves Good Boy 4's data exactly as it was
         let bad = tmp.path().join("bad");
         std::fs::create_dir_all(&bad).unwrap();

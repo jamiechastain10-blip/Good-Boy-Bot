@@ -446,7 +446,7 @@ pub fn group_about(command: &str, group: &str) -> &'static str {
 }
 /// Every command this build of the bot answers. The Discord layer registers exactly these.
 pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
-    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(critters::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
+    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(critters::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
 }
 
 /// Modules a brand-new server starts with.
@@ -572,6 +572,8 @@ impl Bot {
     fn on(&self, guild: &str, module: &str) -> bool {
         self.db.get().module_enabled(guild, module).unwrap_or(false)
     }
+    /// Whether a server has a module turned on.
+    pub(crate) fn module_on(&self, guild: &str, module: &str) -> bool { self.on(guild, module) }
     /// A module runs for a server when the server turned it on and it is not switched off where this happened.
     fn runs(&self, guild: &str, module: &str, place: &Place) -> bool {
         self.on(guild, module) && !place.is_in(&self.settings.off_channels(guild, module))
@@ -667,7 +669,12 @@ impl Bot {
         moderation::Mod { db: &self.db, settings: &self.settings, dir: &self.directory, guild, guild_name: name }
     }
     fn logs<'a>(&'a self, guild: &'a str) -> logs::Logs<'a> {
-        logs::Logs { db: &self.db, settings: &self.settings, guild }
+        logs::Logs { db: &self.db, settings: &self.settings, guild, me: self.directory.me() }
+    }
+    /// Good Boy is about to delete this message itself (a sticky being moved, a wrong count, a short notice, a purge),
+    /// so the message log leaves it out.
+    pub fn deleting(&self, message: &str) {
+        logs::deleting(message);
     }
     /// A message was deleted (one, or several at once).
     pub fn on_messages_deleted(&self, guild: &str, channel: &str, ids: &[String]) -> Vec<Action> {
@@ -1261,9 +1268,14 @@ impl Bot {
     }
     /// The bot started: bot news in each server that has it (updates since it last heard, new modules).
     pub fn on_started(&self, now: i64) -> Vec<(String, Action)> {
+        crate::info::mark_started(now);
         let modules: Vec<(&str, &str)> = MODULES.iter().map(|m| (m.id, m.about)).collect();
         let all = self.db.get().guilds().unwrap_or_default();
-        all.into_iter().filter(|g| self.on(&g.id, botnews::MODULE))
+        // a server with bot news on, or one that picked a bot news channel and never switched the module either way
+        // (setting the channel on the dashboard does not switch the module on by itself)
+        let wants_news = |g: &str| self.on(g, botnews::MODULE) || (!self.db.get().module_states(g).unwrap_or_default().iter().any(|m| m.module == botnews::MODULE)
+            && ["adminChannel", "announceChannel"].iter().any(|k| self.settings.text(g, botnews::MODULE, k).is_some_and(|c| !c.is_empty())));
+        all.into_iter().filter(|g| wants_news(&g.id))
             .flat_map(|g| self.botnews(&g.id).started(botnews::VERSION, botnews::CHANGELOG, &modules, now).into_iter().map(move |a| (g.id.clone(), a)).collect::<Vec<_>>())
             .collect()
     }
@@ -1739,6 +1751,9 @@ impl Bot {
                 return vec![Action::Reply { card: self.help(&ev.guild) }];
             }
             ("notifications", _) => return notify::command(&self.db, ev),
+            ("whatsnew" | "about", _) => return crate::about::command(&ev.name, MODULES.iter().filter(|m| self.on(&ev.guild, m.id)).count()),
+            ("health" | "modules" | "module" | "channel" | "config", _) => return self.info_command(ev),
+            ("migrate", _) => return self.migrate_command(ev),
             ("achievements", _) => { let server = self.server_name(&ev.guild); return self.achievements(&ev.guild, &server).command(ev); }
             ("marry" | "family", _) => return self.family(&ev.guild).command(ev, name_of),
             ("id", _) => {
@@ -1961,6 +1976,9 @@ impl Bot {
                 None => vec![private("That menu is from an older message. Use the command again.")],
             };
         }
+        // the older-versions menu under /whatsnew
+        if ev.id == crate::about::PICK { return crate::about::picked(ev.values.first().map(String::as_str)); }
+        if ev.id.starts_with("mig:") { return self.migrate_button(ev); }
         if ev.id.starts_with("setup:") {
             if let Some(out) = setup::button(&self.db, &ev.guild, &ev.id, &ev.member) { return out; }
         }
