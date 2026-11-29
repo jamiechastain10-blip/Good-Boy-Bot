@@ -92,3 +92,34 @@ fn a_warning_log_keeps_an_exact_copy_of_what_the_member_was_told() {
     assert!(!out.iter().any(|a| matches!(a, Action::Dm { .. })));
     assert!(sent_to(&out)[0].1.contains("**Not sent** (DMs to members are off)"));
 }
+
+#[test]
+fn messages_good_boy_or_other_bots_tidy_away_are_not_logged_as_deleted() {
+    let (_t, bot) = bot();
+    bot.directory.set_me("900000000000000777");
+    bot.settings.set(G, "moderation", "logChannel", &json!(MOD_LOG)).unwrap();
+    let said = |id: &str, who: Member, text: &str| {
+        let ev = gb_core::MessageEvent { guild: G.into(), place: Place::channel(CH), author: who, id: id.into(), text: text.into(), at_ms: NOW, ..Default::default() };
+        bot.on_message(&ev, &mut |lo, _| lo);
+    };
+    let person = member("900000000000000001", "Kai", 0);
+    let good_boy = Member { bot: true, ..member("900000000000000777", "Good Boy", 0) };
+    let other_bot = Member { bot: true, ..member("900000000000000888", "Sticky Bot", 0) };
+    said("1000000000000000001", person, "hello");
+    said("1000000000000000002", good_boy.clone(), "📌 Read the rules!");
+    said("1000000000000000003", other_bot, "📌 Old sticky");
+    said("1000000000000000004", good_boy, "Server news from staff");
+    let del = |ids: &[&str]| sent_to(&bot.on_messages_deleted(G, CH, &ids.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
+    // a person's message deleted: logged
+    assert!(del(&["1000000000000000001"])[0].1.contains("hello"));
+    // Good Boy moving its own sticky message: not logged
+    bot.deleting("1000000000000000002");
+    assert!(del(&["1000000000000000002"]).is_empty());
+    // another bot tidying up: not logged
+    assert!(del(&["1000000000000000003"]).is_empty());
+    // a Good Boy message someone else deleted: logged, with what it said
+    assert!(del(&["1000000000000000004"])[0].1.contains("Server news from staff"));
+    // a purge's messages are in the purge log, not one by one
+    for id in ["1000000000000000005", "1000000000000000006"] { bot.deleting(id); }
+    assert!(del(&["1000000000000000005", "1000000000000000006"]).is_empty());
+}

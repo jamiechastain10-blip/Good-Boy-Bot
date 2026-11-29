@@ -108,6 +108,22 @@ pub struct Logs<'a> {
     pub db: &'a Db,
     pub settings: &'a Settings,
     pub guild: &'a str,
+    /// Good Boy's own user id, once connected.
+    pub me: Option<String>,
+}
+
+/// Messages not worth a "Message deleted" log: ones Good Boy deletes itself (sticky messages being moved, wrong
+/// counts, short notices, purges, which have their own log) and ones other bots sent. Kept in memory, a while.
+static QUIET: Mutex<Option<std::collections::HashSet<String>>> = Mutex::new(None);
+fn quiet<T>(f: impl FnOnce(&mut std::collections::HashSet<String>) -> T) -> T {
+    let mut q = QUIET.lock().unwrap_or_else(|p| p.into_inner());
+    let q = q.get_or_insert_with(Default::default);
+    if q.len() > 100_000 { q.clear(); }
+    f(q)
+}
+/// Good Boy is about to delete this message itself.
+pub fn deleting(id: &str) {
+    quiet(|q| q.insert(id.to_string()));
 }
 impl Logs<'_> {
     fn on(&self, key: &str) -> bool {
@@ -123,7 +139,10 @@ impl Logs<'_> {
 
     /// Every message is copied (for a week) while message logging is on, so a later delete or edit can be shown.
     pub fn keep(&self, id: &str, channel: &str, author: &Member, text: &str, files: &[(String, String, u64)], at: i64) {
-        if !self.on("logMessages") || author.bot || (text.is_empty() && files.is_empty()) { return; }
+        if !self.on("logMessages") || (text.is_empty() && files.is_empty()) { return; }
+        // other bots tidy up after themselves all the time: their deleted messages are not logged. Good Boy's own
+        // messages are copied, so one that a person deletes (an announcement, a message sent with /say) can be shown.
+        if author.bot && self.me.as_deref() != Some(author.id.as_str()) { quiet(|q| q.insert(id.to_string())); return; }
         let attachments = json!(files.iter().take(10).map(|(name, url, size)| json!({ "name": short(name, 100), "url": url, "size": size })).collect::<Vec<_>>()).to_string();
         let store = self.db.get();
         let _ = store.keep_message(self.guild, id, channel, &author.id, text, &attachments, at);
@@ -147,6 +166,7 @@ impl Logs<'_> {
         if !self.on("logMessages") { return Vec::new(); }
         let kept = self.db.get().kept_message(self.guild, id).ok().flatten();
         let _ = self.db.get().forget_message(self.guild, id);
+        if quiet(|q| q.remove(id)) { return Vec::new(); }
         if is_log_channel(self.settings, self.guild, channel) { return Vec::new(); }
         let text = match &kept {
             Some(k) if !k.content.is_empty() || k.attachments != "[]" => format!("{}{}", if k.content.is_empty() { "*no text*".to_string() } else { short(&k.content, 1500) }, Self::files_text(&k.attachments)),
@@ -159,8 +179,10 @@ impl Logs<'_> {
     }
     pub fn deleted_many(&self, channel: &str, ids: &[String]) -> Vec<Action> {
         if !self.on("logMessages") || is_log_channel(self.settings, self.guild, channel) { return Vec::new(); }
+        let ids: Vec<&String> = ids.iter().filter(|id| !quiet(|q| q.remove(id.as_str())) || { let _ = self.db.get().forget_message(self.guild, id); false }).collect();
+        if ids.is_empty() { return Vec::new(); }
         let mut rows: Vec<(i64, String)> = Vec::new();
-        for id in ids {
+        for id in &ids {
             if let Some(k) = self.db.get().kept_message(self.guild, id).ok().flatten() {
                 rows.push((k.at, format!("{}: {}", k.author.map(|a| format!("<@{a}>")).unwrap_or_else(|| "Someone".into()), if k.content.is_empty() { "*not seen*".to_string() } else { short(&k.content, 120) })));
             }

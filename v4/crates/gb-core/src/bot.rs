@@ -669,7 +669,12 @@ impl Bot {
         moderation::Mod { db: &self.db, settings: &self.settings, dir: &self.directory, guild, guild_name: name }
     }
     fn logs<'a>(&'a self, guild: &'a str) -> logs::Logs<'a> {
-        logs::Logs { db: &self.db, settings: &self.settings, guild }
+        logs::Logs { db: &self.db, settings: &self.settings, guild, me: self.directory.me() }
+    }
+    /// Good Boy is about to delete this message itself (a sticky being moved, a wrong count, a short notice, a purge),
+    /// so the message log leaves it out.
+    pub fn deleting(&self, message: &str) {
+        logs::deleting(message);
     }
     /// A message was deleted (one, or several at once).
     pub fn on_messages_deleted(&self, guild: &str, channel: &str, ids: &[String]) -> Vec<Action> {

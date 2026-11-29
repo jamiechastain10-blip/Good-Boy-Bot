@@ -677,8 +677,8 @@ impl Link {
                 let ids: Vec<Id<twilight_model::id::marker::MessageMarker>> = messages.iter().filter_map(|m| m.parse().ok()).take(100).collect();
                 match ids.as_slice() {
                     [] => {}
-                    [one] => { let _ = self.http.delete_message(c, *one).await; }
-                    many => { let _ = self.http.delete_messages(c, many).await; }
+                    [one] => { self.bot.deleting(&one.to_string()); let _ = self.http.delete_message(c, *one).await; }
+                    many => { for m in many { self.bot.deleting(&m.to_string()); } let _ = self.http.delete_messages(c, many).await; }
                 }
             }
             Action::Flash { channel, card, ping, after_secs } => {
@@ -687,6 +687,7 @@ impl Link {
                 let mentions = AllowedMentions { parse: Vec::new(), replied_user: false, roles: Vec::new(), users: ping.iter().filter_map(|u| u.parse::<Id<UserMarker>>().ok()).collect() };
                 let sent = self.http.create_message(c).flags(flags(&card)).components(&parts).attachments(&files_of(&card)).allowed_mentions(Some(&mentions)).await.map_err(|e| post_refusal(c, &e))?.model().await.map_err(|e| e.to_string())?;
                 tokio::time::sleep(std::time::Duration::from_secs(after_secs.min(60) as u64)).await;
+                self.bot.deleting(&sent.id.to_string());
                 let _ = self.http.delete_message(c, sent.id).await;
             }
             Action::SaveRankBackground { member, name, url } => {
@@ -727,13 +728,15 @@ impl Link {
                 };
                 self.bot.on_posted(&guild.to_string(), &note, &sent.id.to_string());
                 // the original goes only now that the new message is up
-                if let Some(m) = original.as_deref().and_then(|m| m.parse().ok()) {
+                if let Some(m) = original.as_deref().and_then(|m| m.parse::<Id<twilight_model::id::marker::MessageMarker>>().ok()) {
                     let at = thread.as_deref().and_then(|t| t.parse::<Id<ChannelMarker>>().ok()).unwrap_or(ch);
+                    self.bot.deleting(&m.to_string());
                     let _ = self.http.delete_message(at, m).await;
                 }
             }
             Action::Delete { channel, message } => {
                 if let (Ok(c), Ok(m)) = (channel.parse::<Id<ChannelMarker>>(), message.parse()) {
+                    self.bot.deleting(&message);
                     let _ = self.http.delete_message(c, m).await;
                 }
             }
@@ -1645,11 +1648,12 @@ impl Link {
             let (young, old): (Vec<_>, Vec<_>) = pick.into_iter().partition(|m| m.timestamp.as_micros() / 1000 > young_after);
             match young.as_slice() {
                 [] => {}
-                [one] => { if self.http.delete_message(c, one.id).await.is_ok() { deleted += 1; } }
-                many => { let ids: Vec<_> = many.iter().map(|m| m.id).collect(); if self.http.delete_messages(c, &ids).await.is_ok() { deleted += ids.len() as u64; } }
+                [one] => { self.bot.deleting(&one.id.to_string()); if self.http.delete_message(c, one.id).await.is_ok() { deleted += 1; } }
+                many => { let ids: Vec<_> = many.iter().map(|m| m.id).collect(); for m in &ids { self.bot.deleting(&m.to_string()); } if self.http.delete_messages(c, &ids).await.is_ok() { deleted += ids.len() as u64; } }
             }
             for m in old {
                 if stopped() { break; }
+                self.bot.deleting(&m.id.to_string());
                 if self.http.delete_message(c, m.id).await.is_ok() { deleted += 1; } progress(deleted); }
             progress(deleted);
             if list.len() < 100 { break; }

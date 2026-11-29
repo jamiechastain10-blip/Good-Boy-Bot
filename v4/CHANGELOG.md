@@ -11,6 +11,8 @@ a few fixes 🛠️ /rank shows your level card again, /whatsnew and /about work
 
 **Send each kind of log to its own channel.** `/logs send` picks a channel for one kind of log: warnings, timeouts, kicks, bans, AutoMod, deleted messages, edited messages, purges, staff alerts, lockdowns, raid and anti-nuke alerts, economy resets, joins and leaves, role changes, nickname changes and voice. A log with no channel of its own goes to the mod log (or the server log for joins, roles, nicknames and voice), as before. `/logs setup` shows where each one goes, and the dashboard has them under Moderation → **Where each log goes**.
 
+**Less noise in the message log.** Messages Good Boy removes itself are no longer logged as deleted: sticky messages being moved down, wrong numbers in counting, short notices and purges (a purge has its own log card). Messages other bots delete are left out too. When someone deletes one of Good Boy's own messages, such as an announcement or something sent with `/say`, it is still logged, now with what it said.
+
 **An exact copy of every warning.** The log card for a warning, timeout, kick or ban now shows word for word what the member was sent by DM, or says it was not sent when DMs to members are off. The copy is also kept with the case, so the app's Cases page shows it, finds it in a search and includes it in the spreadsheet export.
 
 **The phone and web dashboard use the whole screen again.** On a phone, opening a section of the menu made it stand up as a column inside the bottom bar, which pushed every page into the top half of the screen. The menu now stays one row along the bottom and pages use the full height. The computer layout is unchanged.
