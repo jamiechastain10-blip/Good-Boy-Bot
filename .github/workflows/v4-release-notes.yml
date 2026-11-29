@@ -1,7 +1,8 @@
-# Rewrites the notes of Good Boy 4 releases that are already published, from v4/CHANGELOG.md on the branch it runs on.
+# Rewrites the notes of Good Boy releases that are already published: 4.x from v4/CHANGELOG.md on the branch it runs on,
+# and older ones from .github/notes/<version>.md when that file exists.
 # Only the words change: the files, the tag and "latest" are left alone.
 # It runs by hand, or when the release-notes branch is pushed (with the versions below).
-name: Good Boy 4 release notes
+name: Good Boy release notes
 
 on:
   push:
@@ -10,7 +11,7 @@ on:
     inputs:
       versions:
         description: Versions to rewrite, separated by spaces
-        default: 4.0.0 4.0.1 4.1.0
+        default: 3.2.0 3.2.1 4.0.0 4.0.1 4.1.0
         required: true
 
 permissions:
@@ -25,12 +26,13 @@ jobs:
       - name: Rewrite the notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSIONS: ${{ inputs.versions || '4.0.0 4.0.1 4.1.0' }}
+          VERSIONS: ${{ inputs.versions || '3.2.0 3.2.1 4.0.0 4.0.1 4.1.0' }}
         run: |
           set -euo pipefail
           for v in $VERSIONS; do
             v="${v#v}"
-            python3 .github/scripts/v4-notes.py "$v" > "notes-$v.md"
+            if [ -f ".github/notes/$v.md" ]; then cp ".github/notes/$v.md" "notes-$v.md"
+            else python3 .github/scripts/v4-notes.py "$v" > "notes-$v.md"; fi
             gh release edit "v$v" -R "${{ github.repository }}" --notes-file "notes-$v.md"
             echo "Rewrote the notes of v$v ($(wc -c < "notes-$v.md") characters)"
           done
