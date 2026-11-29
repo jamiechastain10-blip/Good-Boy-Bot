@@ -11,6 +11,8 @@ The product is **Good Boy**; 4.1.0 is its version. Good Boy 3 means the older 3.
 
 **`/whatsnew` and `/about` work again, and Good Boy 3's leftover commands are cleared.** Good Boy 3 added its commands to each server, and they stayed in Discord's list after the move, so some of them (like `/whatsnew`) did nothing. Good Boy now clears those old copies when it starts. `/whatsnew` shows this version's notes with a menu for older ones, and `/about` shows the version and how many features are on.
 
+**What's new shows every version's notes again.** The 4.1.0, 4.0.1 and 4.0.0 cards opened empty, because the page only showed lines that start with a dash. Each version now has one card with all its notes, and the topic notes that came with 4.0.0 sit inside the 4.0.0 card.
+
 **`/rank` works again.** It stopped with "something went wrong" because it read the server's settings while still holding the database, which the bot refuses. It now lets go first.
 
 ## 4.1.0
