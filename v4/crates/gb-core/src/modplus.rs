@@ -97,7 +97,12 @@ impl ModPlus<'_> {
         self.settings.text(self.guild, MODULE, "logChannel")
     }
     fn to_staff(&self, setting: &str, card: Card) -> Option<Action> {
-        let channel = self.settings.text(self.guild, MODULE, setting).or_else(|| self.log_channel())?;
+        // the staff alerts and lockdowns follow /logs send; appeals and reports have their own settings
+        let channel = match setting {
+            "logChannel" => crate::logs::log_channel(self.settings, self.guild, "alerts"),
+            "logToLockdown" => crate::logs::log_channel(self.settings, self.guild, "lockdown"),
+            _ => self.settings.text(self.guild, MODULE, setting).or_else(|| self.log_channel()),
+        }?;
         Some(Action::Send { channel, card, ping: Vec::new(), roles: Vec::new() })
     }
 
@@ -383,7 +388,7 @@ impl ModPlus<'_> {
                 self.data().set("lockdown", &json!({ "by": ev.member.id, "at": ev.at_ms, "reason": reason }));
                 let mut out = private("🔒 Locking every text channel. This takes a moment.");
                 out.push(Action::Lockdown { on: true, by: ev.member.id.clone(), reason: reason.clone() });
-                out.extend(self.to_staff("logChannel", Card::new(Area::Moderation).title("🔒 Lockdown on").line(format!("<@{}> locked the server{}.", ev.member.id, if reason.is_empty() { String::new() } else { format!(": {reason}") }))));
+                out.extend(self.to_staff("logToLockdown", Card::new(Area::Moderation).title("🔒 Lockdown on").line(format!("<@{}> locked the server{}.", ev.member.id, if reason.is_empty() { String::new() } else { format!(": {reason}") }))));
                 out
             }
             _ => {
@@ -391,7 +396,7 @@ impl ModPlus<'_> {
                 self.data().delete("lockdown");
                 let mut out = private("🔓 Opening every channel again, exactly as it was.");
                 out.push(Action::Lockdown { on: false, by: ev.member.id.clone(), reason: String::new() });
-                out.extend(self.to_staff("logChannel", Card::new(Area::Moderation).title("🔓 Lockdown off").line(format!("<@{}> opened the server again.", ev.member.id))));
+                out.extend(self.to_staff("logToLockdown", Card::new(Area::Moderation).title("🔓 Lockdown off").line(format!("<@{}> opened the server again.", ev.member.id))));
                 out
             }
         }

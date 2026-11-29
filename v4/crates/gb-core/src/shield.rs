@@ -22,7 +22,7 @@ pub struct Shield {
 }
 
 fn alert(settings: &Settings, guild: &str, card: Card) -> Option<Action> {
-    Some(Action::Send { channel: settings.text(guild, MODULE, "logChannel")?, card, ping: Vec::new(), roles: Vec::new() })
+    crate::logs::to_log(settings, guild, "shield", card)
 }
 fn raid_act(settings: &Settings, guild: &str, user: &str, now: i64) -> Option<Action> {
     match settings.text(guild, MODULE, "raidAction").as_deref() {

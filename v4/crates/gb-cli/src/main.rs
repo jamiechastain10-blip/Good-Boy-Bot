@@ -104,12 +104,12 @@ fn guided() -> Result<(), String> {
             print_summary(&s);
         }
         setup::Prepared::CameFromGoodBoy3 { from, summary, files } => {
-            println!("Found your Good Boy 3 data and copied it to {}.", setup::describe(&folders.data));
+            println!("Found your version 3 data and copied it to {}.", setup::describe(&folders.data));
             print_summary(&summary);
             println!("  Other files copied: {files}");
-            println!("Your Good Boy 3 data in {} was not changed, so Good Boy 3 still works as before.", setup::describe(&from));
+            println!("Your version 3 data in {} was not changed, so Good Boy version 3 still works as before.", setup::describe(&from));
         }
-        setup::Prepared::StartedFresh => println!("No Good Boy 3 data was found on this computer, so Good Boy starts fresh in {}.", setup::describe(&folders.data)),
+        setup::Prepared::StartedFresh => println!("No version 3 data was found on this computer, so Good Boy starts fresh in {}.", setup::describe(&folders.data)),
     }
     println!();
     let token = match std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()).or_else(|| secrets::read(Secret::BotToken)) {
@@ -164,7 +164,7 @@ fn run(args: &[String]) -> Result<(), String> {
             if json {
                 println!("{}", serde_json::to_string(&found).unwrap());
             } else if found.is_empty() {
-                println!("No Good Boy 3 data was found under {app_data}.");
+                println!("No version 3 data was found under {app_data}.");
             } else {
                 for dir in found {
                     println!("{}", dir.display());
@@ -180,10 +180,10 @@ fn run(args: &[String]) -> Result<(), String> {
                 println!("Good Boy already has data in {}. It was kept, and nothing was copied over it.", report.to.display());
                 print_summary(&report.summary);
             } else {
-                println!("Your Good Boy 3 data was copied to {}.", report.to.display());
+                println!("Your version 3 data was copied to {}.", report.to.display());
                 print_summary(&report.summary);
                 println!("  Other files copied: {} ({} KB)", report.files, report.bytes / 1024);
-                println!("The Good Boy 3 data in {} was not changed.", report.from.display());
+                println!("The version 3 data in {} was not changed.", report.from.display());
             }
             Ok(())
         }
