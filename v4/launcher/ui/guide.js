@@ -72,7 +72,7 @@ window.GBGuide = [
   { id: 'roles', title: 'Role menus', blocks: [
     ['p', 'Let members pick their own roles: colours, pings, games and so on.'],
     ['list', ['/rolemenu create posts a menu in the channel with up to 10 roles, as buttons or a dropdown list. Members tap a role to add it and tap again to take it off.', 'Options: "only one" swaps roles instead of adding them; "max" limits how many one person can hold; "needs" makes the menu work only for members with a role; "hours" takes the roles away again after that long.', '/rolemenu limits changes those on a menu that is already posted; /rolemenu delete removes one. Both take the menu message\'s ID.', '/reactionrole add gives a role when someone reacts on a message with an emoji, and takes it away when they remove the reaction.', '/autorole add gives a role to everyone who joins (or to every bot that joins).']],
-    ['note', 'For safety the bot never hands out a role with powerful permissions (such as Administrator, ban or delete messages), a role above its own, or a role at or above the highest role of the person setting it up. Drag Good Boy\'s role above the roles it should hand out. Menus from Good Boy 3 keep working; member counts on menus and game-activity roles are not in this build yet.'],
+    ['note', 'For safety the bot never hands out a role with powerful permissions (such as Administrator, ban or delete messages), a role above its own, or a role at or above the highest role of the person setting it up. Drag Good Boy\'s role above the roles it should hand out. Menus from version 3 keep working; member counts on menus and game-activity roles are not in this build yet.'],
   ] },
   { id: 'tickets', title: 'Tickets', blocks: [
     ['p', 'A member presses a button, fills in a short form, and gets a private channel that only they and your staff can see.'],
@@ -80,7 +80,7 @@ window.GBGuide = [
     ['steps', ['Run /ticket setup and pick the category tickets open in, a staff-only log channel and the staff role. The same three are in the module\'s settings here.', 'Run /ticket panel in the channel where members should find the buttons.', 'To hide a kind of ticket, add its id to "Ticket categories to switch off" in the settings and post the panel again.']],
     ['h', 'Working a ticket'],
     ['list', ['Claim shows who is handling it. Press it again to let go.', 'Close: the member can close their own ticket. When staff close one, a form asks for the outcome (the member sees it) and staff notes (only the log gets them).', 'A closed ticket can be reopened or deleted. The member can still read a closed ticket but not write in it.', '/ticket add and /ticket remove bring someone in or take them out; /ticket rename renames the channel.', 'Tickets nobody writes in can close by themselves: set the hours in the settings (0 means never).']],
-    ['note', 'The bot needs Manage Channels to make ticket channels. Tickets opened in Good Boy 3 carry on here. The watch log, evidence uploads, transcripts, ratings, priority changes and your own ticket types are not in this build yet.'],
+    ['note', 'The bot needs Manage Channels to make ticket channels. Tickets opened in version 3 carry on here. The watch log, evidence uploads, transcripts, ratings, priority changes and your own ticket types are not in this build yet.'],
   ] },
   { id: 'reminders', title: 'Reminders', blocks: [
     ['list', ['/remind me sets a private reminder. It arrives by DM, or in the channel if DMs are closed.', '/remind team posts a reminder in a channel and notifies up to three roles. It can repeat daily or weekly.', '/remind list shows your reminders; /remind cancel removes one by its number.']],
@@ -97,7 +97,7 @@ window.GBGuide = [
     ['list', ['A command is typed with a prefix, such as ?rules or !ip. The prefixes are in the module\'s settings; with none set, ? and ! are used.', 'An auto-reply answers when a message is exactly a phrase, starts with it, or contains it as a whole word.', 'A cooldown stops one from replying again in the same channel for a number of seconds.', '/tags use posts one without typing its prefix; /tags remove deletes one.']],
     ['h', 'What a reply can contain'],
     ['list', ['{user} {username} {server} {channel} {membercount} {date} {uses}', '{args} is everything typed after the command; {arg1} to {arg9} are single words.', '{random: pizza | tacos | sushi} picks one. {number: 1-100} picks a number.', '{if: {arg1} = yes | Great! | Oh no} chooses between two replies. It also understands != and contains.']],
-    ['note', 'Replies never ping anyone. Custom commands need the bot to read messages: switch on Message Content Intent on the bot\'s page (Home tells you when it is off). Commands made in Good Boy 3 carry over.'],
+    ['note', 'Replies never ping anyone. Custom commands need the bot to read messages: switch on Message Content Intent on the bot\'s page (Home tells you when it is off). Commands made in version 3 carry over.'],
   ] },
   { id: 'counting', title: 'Counting and word chain', blocks: [
     ['p', 'Two channel games. An admin starts one in a channel with /counting here (counting) or /counting words-here (word chain); the same command turns it off.'],
@@ -109,21 +109,21 @@ window.GBGuide = [
   ] },
   { id: 'music', title: 'Music', blocks: [
     ['p', 'Join a voice channel, then use /music play with a link, a radio station\'s name or a song\'s name. /music player posts a player with buttons: pause, skip, back, stop, add, volume, repeat, shuffle, the queue, playlists and lyrics.'],
-    ['list', ['Links straight to an audio file (ending in .mp3, .ogg and so on) and the radio stations you add in Music settings always work.', 'YouTube, SoundCloud and similar sites, and searching by name, are off until the bot\'s owner presses 🔗 Media links on the player. Those sites\' rules forbid it, so the owner decides. Good Boy then downloads a free program called yt-dlp into its tools folder.', 'Whoever added a song can skip it. So can the DJ role, anyone with Manage Channels, or anyone alone with the bot.', '/music save keeps the queue as a playlist. Playlists from Good Boy 3 are kept and show up in /music playlists.', 'Lyrics come from LRCLIB, a free lyrics library. Only the person who asked sees them.']],
+    ['list', ['Links straight to an audio file (ending in .mp3, .ogg and so on) and the radio stations you add in Music settings always work.', 'YouTube, SoundCloud and similar sites, and searching by name, are off until the bot\'s owner presses 🔗 Media links on the player. Those sites\' rules forbid it, so the owner decides. Good Boy then downloads a free program called yt-dlp into its tools folder.', 'Whoever added a song can skip it. So can the DJ role, anyone with Manage Channels, or anyone alone with the bot.', '/music save keeps the queue as a playlist. Playlists from version 3 are kept and show up in /music playlists.', 'Lyrics come from LRCLIB, a free lyrics library. Only the person who asked sees them.']],
     ['note', 'With smooth playback on (the default), each song is downloaded before it plays, so the first song takes a few seconds to start. Downloaded songs are deleted once they have played.'],
   ] },
   { id: 'data', title: 'Your data and backups', blocks: [
     ['p', 'Everything the bot knows is in one folder on this computer. Settings shows where it is.'],
     ['list', ['Back up now makes a full copy in the backups folder. It is safe while the bot is running.', 'To move to another PC, copy the whole data folder across, then add the token there.']],
   ] },
-  { id: 'from3', title: 'Coming from Good Boy 3', blocks: [
-    ['p', 'On first run Good Boy looks for Good Boy 3 on this computer and offers to copy its data: servers, levels, coins, settings and your own art.'],
-    ['list', ['Good Boy 3\'s data is only read, never changed. Good Boy 3 keeps working exactly as before.', 'Modules that have not been rebuilt yet keep their settings and data, ready for when they arrive.']],
-    ['p', 'Most people never do this by hand: Good Boy 3 shows a card when the new Good Boy is out, then moves your server over by itself (backup, download, hand over the bot and licence, start the new Good Boy, remove Good Boy 3). If it does not come up, Good Boy 3 is put back as it was. The backup is kept for 14 days.'],
-    ['note', 'Two programs cannot run the same bot at once. If Good Boy 3 is still running this bot, close it first.'],
+  { id: 'from3', title: 'Coming from version 3', blocks: [
+    ['p', 'On first run Good Boy looks for Good Boy version 3 on this computer and offers to copy its data: servers, levels, coins, settings and your own art.'],
+    ['list', ['The version 3 data is only read, never changed. Good Boy version 3 keeps working exactly as before.', 'Modules that have not been rebuilt yet keep their settings and data, ready for when they arrive.']],
+    ['p', 'Most people never do this by hand: Good Boy version 3 shows a card when version 4 is out, then moves your server over by itself (backup, download, hand over the bot and licence, start the new version, remove Good Boy version 3). If it does not come up, Good Boy version 3 is put back as it was. The backup is kept for 14 days.'],
+    ['note', 'Two programs cannot run the same bot at once. If Good Boy version 3 is still running this bot, close it first.'],
   ] },
   { id: 'phone', title: 'Using Good Boy on your phone', blocks: [
-    ['p', 'The same dashboard works in a browser and installs as an app on iPhone and Android. You and anyone with Manage Server in a server the bot is in can sign in with Discord (they only see their own servers). Tokens and the move from Good Boy 3 stay in the app on the computer.'],
+    ['p', 'The same dashboard works in a browser and installs as an app on iPhone and Android. You and anyone with Manage Server in a server the bot is in can sign in with Discord (they only see their own servers). Tokens and the move from version 3 stay in the app on the computer.'],
     ['steps', ['Settings > Phone and web: write the public https link that leads to this computer, and switch the web app on.', 'In the Discord Developer Portal, open your bot, go to OAuth2 and add that link followed by /auth/callback under Redirects. Make sure the client secret is saved in Settings.', 'Open the link on your phone and press Sign in with Discord.', 'iPhone: in Safari press Share, then Add to Home Screen. Android: in Chrome press the menu, then Install app.']],
     ['note', 'The phone can only reach the bot while the computer (or web host) running it is on. Tailscale Funnel or Cloudflare Tunnel give a free https link to a computer at home.'],
   ] },
@@ -134,7 +134,7 @@ window.GBGuide = [
   ] },
   { id: 'trouble', title: 'If something is wrong', blocks: [
     ['h', 'The bot will not start'],
-    ['list', ['"Discord says this token is not valid": reset the token and replace it in Settings.', '"Discord could not be reached": check this computer\'s internet connection, then press Start again.', 'Good Boy 3 is running the same bot: stop it there, or use a separate test bot.']],
+    ['list', ['"Discord says this token is not valid": reset the token and replace it in Settings.', '"Discord could not be reached": check this computer\'s internet connection, then press Start again.', 'Good Boy version 3 is running the same bot: stop it there, or use a separate test bot.']],
     ['h', 'A kick, ban or timeout "did not go through"'],
     ['p', 'Good Boy\'s role is below the member\'s highest role, or it lacks the permission. Drag its role higher in Server Settings > Roles, or invite it again from the Modules page to give it the permissions this build uses.'],
     ['h', 'Commands do not show in Discord'],
@@ -143,7 +143,7 @@ window.GBGuide = [
     ['p', 'Open Modules, pick the server and switch the module on.'],
   ] },
   { id: 'pages', title: 'The pages in this app', blocks: [
-    ['p', 'The same names and order as the Good Boy 3 dashboard. Pick the server at the top of a page. Names are shown instead of numbers, and wherever you choose a member you type part of their name.'],
+    ['p', 'The same names and order as the Good Boy version 3 dashboard. Pick the server at the top of a page. Names are shown instead of numbers, and wherever you choose a member you type part of their name.'],
     ['list', [
       'Home: start, stop and restart the bot.',
       'Modules: switch each module on or off and change its settings.',
@@ -165,11 +165,11 @@ window.GBGuide = [
     ['note', 'Pages that act in Discord (moderation, tickets, music, inactive scans and removals) need the bot to be running.'],
   ] },
   { id: 'build', title: 'What is in this version', blocks: [
-    ['p', 'Since version 4, Good Boy is rebuilt from the ground up. It is the same bot: your settings, levels, coins, tickets, licence and token carried over from Good Boy 3.'],
+    ['p', 'Since version 4, Good Boy is rebuilt from the ground up. It is the same bot: your settings, levels, coins, tickets, licence and token carried over from version 3.'],
     ['h', 'What it does'],
     ['list', ['Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, the arcade, fishing, critters)', 'Moderation with AutoMod, the strike ladder, server logs and appeals; Tickets with search and transcripts', 'Welcome, Role menus, Reminders, Giveaways, Custom commands, Counting, Fun, Family, Parties and image Quotes', 'Music with playlists, a sound filter, autoplay and vote skip, and a Music page that joins the call you are in', 'The dashboard in this window, and a phone web app (turn it on in Settings)', 'Your bot\'s token and client secret are kept by the operating system, not in a file']],
     ['h', 'Good to know'],
-    ['list', ['Two programs cannot run the same bot at once, so Good Boy 3 is switched off when the new Good Boy starts.', 'A backup of your Good Boy 3 data is kept for 14 days after the move.', 'Good Boy is installed with Good-Boy-4-Setup.exe (for you only, no administrator password) and can be removed in Windows Settings, Apps; your data stays unless you choose to delete it. It updates itself. It looks for a new version a little after it opens and every six hours, and Home shows a card when one is ready. Press Update now on the Updates page: the file is checked against its checksum first, the bot stops for a moment, and Good Boy reopens on the new version. Your data, settings and token stay where they are.']],
+    ['list', ['Two programs cannot run the same bot at once, so Good Boy version 3 is switched off when the new version starts.', 'A backup of your version 3 data is kept for 14 days after the move.', 'Good Boy is installed with Good-Boy-4-Setup.exe (for you only, no administrator password) and can be removed in Windows Settings, Apps; your data stays unless you choose to delete it. It updates itself. It looks for a new version a little after it opens and every six hours, and Home shows a card when one is ready. Press Update now on the Updates page: the file is checked against its checksum first, the bot stops for a moment, and Good Boy reopens on the new version. Your data, settings and token stay where they are.']],
     ['h', 'Still to come'],
     ['list', ['Running on Linux and in Docker', 'The clipping and broadcast software']],
   ] },

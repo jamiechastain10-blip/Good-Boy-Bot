@@ -9,14 +9,14 @@ body:
   - type: dropdown
     id: which
     attributes:
-      label: Which Good Boy are you using?
-      options: [Good Boy 4 (Windows app), Good Boy 3 (Windows app), Good Boy 3 (from the code), Not sure]
+      label: How do you run Good Boy?
+      options: ["Windows app (version 4 or newer)", "Windows app (version 3)", "Running from the code (version 3)", "Not sure"]
     validations: { required: true }
   - type: input
     id: version
     attributes:
       label: Version
-      description: Shown on the Updates page in Good Boy 4, or in the app's title or About in Good Boy 3.
+      description: Shown on the Updates page (version 4 and newer), or in the app's title or About (version 3).
       placeholder: "for example 4.0.1"
   - type: textarea
     id: what

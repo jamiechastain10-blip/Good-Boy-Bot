@@ -2523,7 +2523,7 @@ async fn clear_old_server_commands(http: &Client, app: Id<ApplicationMarker>, gu
     let Ok(old) = answer.models().await else { return };
     if old.is_empty() { return; }
     if let Err(e) = http.interaction(app).set_guild_commands(guild, &[]).await {
-        eprintln!("Could not clear Good Boy 3's old commands in server {guild}: {e}");
+        eprintln!("Could not clear Good Boy version 3's old commands in server {guild}: {e}");
     }
 }
 

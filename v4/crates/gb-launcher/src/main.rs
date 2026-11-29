@@ -494,7 +494,7 @@ fn main() {
             if let Some(file) = handoff {
                 tauri::async_runtime::spawn(async move {
                     if let Err(why) = at_start.adopt_handoff(std::path::Path::new(&file)).await {
-                        eprintln!("The move from Good Boy 3 did not finish: {why}");
+                        eprintln!("The move from version 3 did not finish: {why}");
                     }
                 });
             } else if prefs.setup_done && prefs.start_with_app {
