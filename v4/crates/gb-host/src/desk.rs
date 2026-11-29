@@ -1123,14 +1123,9 @@ impl Desk {
         if let Err(e) = started { if self.prefs().start_with_app { let _ = self.start(); } return Err(e); }
         Ok(json!({ "version": rel.version }))
     }
-    /// What changed, newest first: {version, sections: [{title, body}]} from this build's change notes.
+    /// What changed, newest first: {version, sections: [{title, body}]}, one section per version, from this build's change notes.
     pub fn whatsnew(&self) -> Value {
-        let mut sections: Vec<(String, Vec<&str>)> = Vec::new();
-        for line in gb_core::botnews::CHANGELOG.lines() {
-            if let Some(title) = line.strip_prefix("## ").map(str::trim).filter(|t| !t.is_empty()) { sections.push((title.to_string(), Vec::new())); }
-            else if let Some(cur) = sections.last_mut() { cur.1.push(line); }
-        }
-        let list: Vec<Value> = sections.into_iter().take(40).map(|(t, b)| json!({ "title": t, "body": b.join("\n").trim() })).collect();
+        let list: Vec<Value> = gb_core::botnews::by_version(gb_core::botnews::CHANGELOG).into_iter().take(40).map(|(t, b)| json!({ "title": t, "body": b })).collect();
         json!({ "version": gb_core::botnews::VERSION, "sections": list })
     }
     /// A ticket's transcript as a file: {file, content}. `html`: the styled page; otherwise plain text.

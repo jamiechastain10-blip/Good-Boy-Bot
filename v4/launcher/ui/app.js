@@ -2248,9 +2248,22 @@
   function pageWhatsNew() {
     const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then((r) => {
-      const line = (t) => /^\s*[-*] /.test(t) ? h('li', {}, t.replace(/^\s*[-*] /, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')) : null;
-      box.replaceChildren(...r.sections.map((s, i) => h('details', { class: 'card', open: i < 3 }, h('summary', {}, h('b', {}, s.title)),
-        h('ul', {}, s.body.split('\n').map(line).filter(Boolean)))));
+      // **bold** and `code` inside a line, as page elements (never as HTML)
+      const inline = (t) => t.split(/(\*\*.+?\*\*|`[^`]+`)/).filter(Boolean).map((p) => p.startsWith('**') && p.endsWith('**') && p.length > 4 ? h('b', {}, inline(p.slice(2, -2))) : p.startsWith('`') && p.endsWith('`') && p.length > 2 ? h('code', {}, p.slice(1, -1)) : p);
+      // paragraphs, "### topic" headings and "- " lists
+      const blocks = (body) => {
+        const out = []; let list = null;
+        for (const raw of body.split('\n')) {
+          const t = raw.trim();
+          if (!t) { list = null; continue; }
+          if (/^[-*] /.test(t)) { if (!list) { list = h('ul', {}); out.push(list); } list.append(h('li', {}, inline(t.slice(2)))); continue; }
+          list = null;
+          if (t.startsWith('### ')) out.push(h('h3', { class: 'news-topic' }, inline(t.slice(4))));
+          else if (!t.startsWith('<!--')) out.push(h('p', {}, inline(t)));
+        }
+        return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
+      };
+      box.replaceChildren(...r.sections.map((s, i) => h('details', { class: 'card news', open: i < 2 }, h('summary', {}, h('b', {}, s.title)), blocks(s.body))));
     }, (e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))));
     return [h('div', { class: 'head' }, h('h1', {}, "What's new"), h('p', { class: 'muted' }, `Good Boy ${(S.o && S.o.version) || ''} and what came with each update`)), box];
   }
