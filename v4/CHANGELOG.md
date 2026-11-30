@@ -1,5 +1,12 @@
 # Good Boy changes
 
+## 4.1.3
+
+**Verification panel is easier to find.** The launcher now has a dedicated Panels tab for modules that can publish panels, including verification. The action is no longer hidden inside Setup.
+
+**Welcome and goodbye connection recovery.** When Discord only accepts a reduced-intent connection, Good Boy now retries the full intent set automatically every minute. This allows member join and leave events to recover after Server Members Intent is enabled, without a manual restart. Discord action failures now include the server ID in the process log.
+
+
 The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
 
 ## 4.1.2
