@@ -123,7 +123,7 @@ pub fn commands() -> Vec<Command> {
                     match s.name.split_once(' ') {
                         None => out.push(json!({ "type": 1, "name": s.name, "description": discord_description(s.about, &format!("Run {}", s.name)), "options": [] })),
                         Some((group, part)) => {
-                            let leaf = json!({ "type": 1, "name": part, "description": s.about, "options": [] });
+                            let leaf = json!({ "type": 1, "name": part, "description": discord_description(s.about, &format!("Run {}", part)), "options": [] });
                             match out.iter_mut().find(|o| o["type"] == 2 && o["name"] == group) {
                                 Some(g) => g["options"].as_array_mut().unwrap().push(leaf),
                                 None => out.push(json!({ "type": 2, "name": group, "description": discord_description(gb_core::bot::group_about(c.name, group), "More options"), "options": [leaf] })),
@@ -3086,6 +3086,11 @@ mod tests {
         let ticket = list.iter().find(|c| c.name == "ticket").unwrap();
         assert!(ticket.options.iter().any(|o| o.name == "type" && o.kind == K::SubCommandGroup && o.options.as_ref().unwrap().iter().map(|x| x.name.as_str()).collect::<Vec<_>>() == ["add", "remove", "list"]));
         for c in &list {
+            // Discord context-menu commands (user/message) require an empty description.
+            if c.kind != twilight_model::application::command::CommandType::ChatInput {
+                assert!(c.description.is_empty(), "context-menu command {} must have an empty description", c.name);
+                continue;
+            }
             let valid = |s: &str| (1..=100).contains(&s.chars().count());
             assert!(valid(&c.description), "command {} has invalid description {:?}", c.name, c.description);
             for o in &c.options {
