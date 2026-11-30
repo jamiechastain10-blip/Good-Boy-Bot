@@ -1142,7 +1142,7 @@ impl Link {
         tokio::spawn(async move {
             let kept = matches!(action, Action::Kick { .. } | Action::Ban { .. } | Action::Unban { .. } | Action::Timeout { .. }).then(|| action.clone());
             if let Err(why) = link.perform(guild, action).await {
-                eprintln!("{why}");
+                eprintln!("Good Boy Discord action failed in server {guild}: {why}");
                 // a case for something Discord refused does not stay in the history
                 if let Some(kept) = kept { link.bot.action_refused(&guild.to_string(), &kept); }
             }
@@ -2612,11 +2612,25 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
     (ctl.report)(Status::Connecting);
     let mut online = false;
     let mut last_backup_check = 0i64;
+    let mut last_intent_retry = now_ms();
     let mut last_hub_update = 0i64;
     loop {
         let event = tokio::select! {
             _ = ctl.stop.changed() => { link.close_windows_for_restart().await; shard.close(twilight_gateway::CloseFrame::NORMAL); break; }
             _ = clock.tick() => {
+                // If Discord initially accepted a reduced-intent connection, retry the full intent set
+                // automatically. This recovers member join/leave events after an intent is enabled
+                // without requiring the owner to manually restart Good Boy.
+                if online && attempt > 0 && now_ms() - last_intent_retry >= 60_000 {
+                    last_intent_retry = now_ms();
+                    shard.close(twilight_gateway::CloseFrame::NORMAL);
+                    attempt = 0;
+                    online = false;
+                    shard = connect_shard(&token, attempts[0].0);
+                    link.voice.set_gateway(shard.sender());
+                    (ctl.report)(Status::Connecting);
+                    continue;
+                }
                 // the weekly server backups (looked at every 6 hours, as in Good Boy 3)
                 if now_ms() - last_backup_check >= 6 * 3_600_000 {
                     last_backup_check = now_ms();
