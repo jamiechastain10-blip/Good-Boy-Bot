@@ -1680,10 +1680,11 @@
       g.waiting ? h('p', { class: 'note' }, `${plural(g.waiting, 'more module from version 3 is', 'more modules from version 3 are')} turned on in this server. Their settings and data are kept, and each one returns as it is rebuilt.`) : null,
     ].filter(Boolean);
   }
-  // Panels people post from the dashboard, as in version 3: the ticket buttons and the music player.
+  // Panels people post from the dashboard: ticket buttons, the music player and verification.
   const PANELS = {
     support: { title: 'Post the ticket panel', about: 'The buttons members press to open a ticket. Post it again after adding your own ticket types.', wording: true },
     music: { title: 'Post the music player', about: 'The player with buttons. Posting it again moves it to the new channel.', wording: false },
+    'member-management': { title: 'Post the verification panel', about: 'Post the Verify me button after setting the verified role (and optional waiting role) in this module.', wording: false },
   };
   function panelCard(g, m, r) {
     const p = PANELS[m.id];
