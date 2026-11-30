@@ -1972,11 +1972,12 @@
     const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'),
       h('div', { class: 'grow' }, h('h1', {}, m.name), h('p', { class: 'muted' }, m.about)), modStatus(m), moduleSwitch(g, m, () => draw()));
     call('settings', { guild: g.id, module: m.id }).then((r) => {
-      const tabs = [['setup', 'Setup'], ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
+      const tabs = [['setup', 'Setup'], ...(PANELS[m.id] ? [['panels', 'Panels']] : []), ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
         .filter(([k]) => k === 'commands' || k === 'where' || k === 'history' || (k === 'who' ? (r.permissions || []).length : r.settings.some((d) => TAB_OF(d.kind) === k)));
       S.modTab = tabs.some(([k]) => k === S.modTab) ? S.modTab : tabs[0][0];
       bar.replaceChildren(...tabs.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.modTab === k), onclick: (e) => { S.modTab = k; for (const b of bar.children) b.setAttribute('aria-selected', String(b === e.currentTarget)); tab(); } }, l)));
       function tab() {
+        if (S.modTab === 'panels') { body.replaceChildren(panelCard(g, m, r)); return; }
         if (S.modTab === 'where') { body.replaceChildren(whereCard(g, m, r)); return; }
         if (S.modTab === 'who') { body.replaceChildren(whoCard(g, m, r)); return; }
         if (S.modTab === 'history') { body.replaceChildren(historyCard(g, m)); return; }
@@ -1987,7 +1988,7 @@
         }
         const intro = { setup: 'The channels and roles this module uses.', settings: 'Switches and choices.', advanced: 'Numbers, lists and text you can fine-tune.' }[S.modTab];
         const part = { ...r, settings: r.settings.filter((d) => TAB_OF(d.kind) === S.modTab && !(m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)) && !(m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key))) };
-        body.replaceChildren(...(S.modTab === 'setup' && PANELS[m.id] ? [panelCard(g, m, r)] : []), ...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []), ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []), ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []), ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []), h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)));
+        body.replaceChildren(...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []), ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []), ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []), ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []), h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)));
       }
       tab();
     }, (e) => body.replaceChildren(h('p', { class: 'msg bad' }, e.message)));
