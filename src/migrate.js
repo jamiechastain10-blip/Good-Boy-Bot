@@ -27,14 +27,13 @@ const EPH = MessageFlags.Ephemeral;
 const NOPING = { parse: [] };
 const NS = 'mig';
 
-// Bots this replaces (by their public ids, with a name fallback). Medal is left alone on purpose.
+// Known bot IDs provide friendly names; all other bots are discovered dynamically. Medal is left alone.
 export const KNOWN_BOTS = {
   '235148962103951360': 'Carl-bot', '204255221017214977': 'YAGPDB', '491769129318088714': 'Statbot', '513423712582762502': 'TTS Bot',
   // 3.0
   '368521195940741122': 'Lawliet', '159985870458322944': 'MEE6', '155149108183695360': 'Dyno', '437808476106784770': 'Arcane', '172002275412279296': 'Tatsu', '282859044593598464': 'ProBot',
 };
 export const MEE6_ID = '159985870458322944';
-const NAME_RE = /carl|yagpdb|statbot|tts|lawliet|mee6|dyno|arcane|tatsu|probot/i;
 
 // ------------------------------------------------------------------ role menus made of buttons or dropdowns (3.0)
 const emojiText = (e) => (!e ? null : e.id ? `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>` : e.name ?? null);
