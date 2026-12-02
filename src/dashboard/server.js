@@ -100,6 +100,7 @@ export async function startDashboard({ manager, client, db, logger, perms, dataD
   const liveConns = new Map();   // session id -> open live streams
   const states = new Map();
   const hookHits = new Map();
+  let lastAuthFailure = null; // safe, in-memory diagnostics; never includes OAuth codes or secrets
   let base = normalizeBase(process.env.DASHBOARD_BASE_URL, port); // refined below if the OS picks the port
   const redirectUri = () => `${base}/callback`;
   const origin = () => new URL(base).origin;
@@ -128,6 +129,7 @@ main{max-width:560px;padding:28px;background:#181b24;border:1px solid #2a2f3d;bo
   }
 
   const authFail = (res, stage, status, title, message, hint, extra = '') => {
+    lastAuthFailure = { at: new Date().toISOString(), stage, status, title, detail: String(extra || '').slice(0, 120) };
     logger.warn(`Dashboard login failed: stage=${stage} status=${status}${extra ? ' ' + extra : ''}`);
     errorPage(res, status >= 500 ? 502 : 400, title, message, hint);
   };
@@ -210,6 +212,7 @@ main{max-width:560px;padding:28px;background:#181b24;border:1px solid #2a2f3d;bo
       clientId: client.user?.id ?? null,
       clientSecretConfigured: !!secret,
       clientSecretLooksPlausible: !!secret && secret.length >= 24 && !/\s/.test(secret),
+      lastLoginFailure: lastAuthFailure,
       cookiesMarkedSecure: secure(),
       listening: `${host}:${port}`,
       checklist: [
