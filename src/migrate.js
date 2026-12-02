@@ -18,7 +18,7 @@
  * Nothing changes during the scan. Staff see a report, pick what to import, and only that is applied. Custom
  * commands (tags) can't be read from Discord at all, so /migrate tags takes them pasted in.
  */
-import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, PermissionFlagsBits, MessageFlags, ChannelType, AuditLogEvent } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags, ChannelType, AuditLogEvent } from 'discord.js';
 import { UserError, truncate } from './util.js';
 import { saveCommand } from '../modules/tags/index.js';
 import { postRoleMenu } from '../modules/roles/index.js';
@@ -395,8 +395,6 @@ export function parseTagPaste(text) {
 }
 
 // ------------------------------------------------------------------ the command
-const scans = new Map(); // `${guild}:${user}` -> { result, at }
-
 function reportMessage(i, result, imported = []) {
   const { bots, findings, autoModCount } = result;
   const e = new EmbedBuilder().setColor(0x5865f2).setTitle('🔁 Move to Good Boy')
@@ -428,9 +426,9 @@ async function apply(i, m, ids) {
 
 export const migrateCommand = {
   access: 'admin',
-  data: new SlashCommandBuilder().setName('migrate').setDescription('Discover other bots and migrate the server features they leave accessible')
+  data: new SlashCommandBuilder().setName('migrate').setDescription('Automatically migrate supported features from other bots')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addSubcommand((s) => s.setName('scan').setDescription('Find what the other bots set up, and choose what to import (nothing changes until you pick)'))
+    .addSubcommand((s) => s.setName('scan').setDescription('Scan and automatically import supported bot features'))
     .addSubcommand((s) => s.setName('tags').setDescription('Paste custom commands from another bot').addStringOption((o) => o.setName('commands').setDescription('A name on its own line, the reply under it; split commands with ---').setRequired(true).setMaxLength(4000))),
   async execute(i, m) {
     const sub = i.options.getSubcommand();
@@ -462,15 +460,4 @@ export const migrateCommand = {
     if (imported.length) m.db.addLog?.(i.guildId, 'core', 'security', `${i.user.username} automatically migrated ${imported.filter((x) => x.startsWith('✅')).length} item(s) from other bots`);
     return i.editReply({ content: null, ...reportMessage(i, result, imported) });
   },
-  components: [{
-    prefix: `${NS}:`,
-    async execute(i, m) {
-      const [, kind, owner] = i.customId.split(':');
-      if (owner !== i.user.id) throw new UserError('That belongs to someone else. Run `/migrate scan` yourself.');
-      const s = scans.get(`${i.guildId}:${i.user.id}`);
-      if (kind === 'pick') return apply(i, m, [...(i.values ?? [])]);
-      if (kind === 'all') return apply(i, m, (s?.result.findings ?? []).filter((f) => !f.info).map((f) => f.id));
-      throw new UserError('That button is no longer active.');
-    },
-  }],
-};
+};};
