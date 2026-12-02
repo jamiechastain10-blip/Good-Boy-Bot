@@ -14,7 +14,7 @@ name: Desktop app
 on:
   workflow_dispatch:
   push:
-    branches: [main, good-boy-2.1.1, 'test/**']
+    branches: [main, good-boy-2.1.1, 'test/**', 'fix/**']
     paths: ['desktop/**', 'android/**', 'src/**', 'modules/**', 'scripts/**', 'package.json', '.github/workflows/desktop.yml']
 
 permissions:
