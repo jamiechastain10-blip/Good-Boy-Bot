@@ -76,8 +76,12 @@ export async function mee6Levels(guildId, { fetchFn = globalThis.fetch, pages = 
 }
 
 export function oldBots(guild) {
-  return [...(guild.members?.cache?.values?.() ?? [])].filter((m) => m.user?.bot && m.id !== guild.members?.me?.id && (KNOWN_BOTS[m.id] || (NAME_RE.test(m.user.username ?? '') && !/medal/i.test(m.user.username ?? ''))))
-    .map((m) => ({ id: m.id, name: KNOWN_BOTS[m.id] ?? m.user.username }));
+  // Discover every other bot in the guild, not just a maintained allow-list. The allow-list
+  // supplies friendly names for known bots; unknown bots are still scanned and reported.
+  return [...(guild.members?.cache?.values?.() ?? [])]
+    .filter((member) => member.user?.bot && member.id !== guild.members?.me?.id && !/medal/i.test(member.user.username ?? ''))
+    .map((member) => ({ id: member.id, name: KNOWN_BOTS[member.id] ?? member.user.globalName ?? member.user.username ?? 'Unknown bot' }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Custom emojis, keycaps (1️⃣ is a digit + U+FE0F + U+20E3) and normal emojis (with skin tones and joined sequences).
@@ -149,6 +153,9 @@ const LOG_KINDS = [
 
 /** Looks through the server. Read-only. */
 export async function scanServer(guild, { perChannel = 1000, timeBudgetMs = 12 * 60000, onProgress } = {}) {
+  // The default cache is not a complete guild member list. Fetch members before bot discovery;
+  // if the privileged intent is unavailable, continue with cache and explicitly report partial discovery.
+  const memberFetchComplete = await guild.members.fetch().then(() => true).catch(() => false);
   const bots = oldBots(guild);
   const botIds = new Set(bots.map((b) => b.id));
   const botName = new Map(bots.map((b) => [b.id, b.name]));
@@ -290,7 +297,7 @@ export async function scanServer(guild, { perChannel = 1000, timeBudgetMs = 12 *
   }
   const automod = await guild.autoModerationRules?.fetch?.().catch(() => null);
   const autoModCount = automod?.size ?? 0;
-  return { bots, findings, autoModCount, scannedChannels: done, totalChannels: channels.length, scannedMessages, stoppedEarly, unreadable };
+  return { bots, findings, autoModCount, memberFetchComplete, scannedChannels: done, totalChannels: channels.length, scannedMessages, stoppedEarly, unreadable };
 }
 
 /** Applies one finding. Returns a short line for the report. */
@@ -395,10 +402,11 @@ function reportMessage(i, result) {
   const { bots, findings, autoModCount } = result;
   const e = new EmbedBuilder().setColor(0x5865f2).setTitle('🔁 Move to Good Boy')
     .setDescription([
-      bots.length ? `Found: ${bots.map((b) => `**${b.name}**`).join(', ')}.` : 'No Carl-bot, YAGPDB, Statbot or TTS Bot found in this server. (Medal is left alone.)',
+      bots.length ? `Found ${bots.length} other bot account${bots.length === 1 ? '' : 's'}: ${bots.map((b) => `**${b.name}**`).join(', ')}.` : 'No other bot accounts found in this server. (Medal is left alone.)',
       `Read **${(result.scannedMessages ?? 0).toLocaleString('en-US')}** messages in ${result.scannedChannels ?? 0} of ${result.totalChannels ?? 0} channels and threads (up to 1,000 per channel).${result.stoppedEarly ? ' I stopped after 12 minutes; run the scan again to finish.' : ''}`,
       findings.length ? `Here is what they left behind that I can set up for you. **Nothing has changed yet.** Pick what to import:` : 'I found nothing to import automatically.',
       ...findings.map((f) => `**${f.id}. ${f.title}** · ${truncate(f.detail, 300)}`),
+      result.memberFetchComplete === false ? '⚠️ Discord did not allow a full member-list fetch. I scanned the bot accounts already in my cache; enable the Server Members Intent in the Developer Portal and restart me for complete bot discovery.' : null,
       result.unreadable?.length ? `⚠️ I couldn't read ${result.unreadable.length} channel${result.unreadable.length === 1 ? '' : 's'} (${result.unreadable.slice(0, 6).map((id) => `<#${id}>`).join(' ')}${result.unreadable.length > 6 ? ' …' : ''}). If old logs are there, give me View Channel and Read Message History there and scan again.` : null,
       autoModCount ? `ℹ️ ${autoModCount} Discord AutoMod rule${autoModCount === 1 ? '' : 's'} (Server Settings > AutoMod) keep working after the old bots are removed.` : null,
       '**Not readable from Discord:** custom commands/tags (paste them with `/migrate tags`), each bot\'s private settings, and Statbot\'s history (run `/stats backfill` with days empty instead). TTS Bot users pick their voice again with `/tts voice`.',
@@ -427,7 +435,7 @@ async function apply(i, m, ids) {
 
 export const migrateCommand = {
   access: 'admin',
-  data: new SlashCommandBuilder().setName('migrate').setDescription('Move from Carl-bot, YAGPDB, Statbot and TTS Bot to Good Boy')
+  data: new SlashCommandBuilder().setName('migrate').setDescription('Discover other bots and migrate the server features they leave accessible')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((s) => s.setName('scan').setDescription('Find what the other bots set up, and choose what to import (nothing changes until you pick)'))
     .addSubcommand((s) => s.setName('tags').setDescription('Paste custom commands from another bot').addStringOption((o) => o.setName('commands').setDescription('A name on its own line, the reply under it; split commands with ---').setRequired(true).setMaxLength(4000))),
