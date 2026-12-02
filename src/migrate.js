@@ -397,27 +397,21 @@ export function parseTagPaste(text) {
 // ------------------------------------------------------------------ the command
 const scans = new Map(); // `${guild}:${user}` -> { result, at }
 
-function reportMessage(i, result) {
+function reportMessage(i, result, imported = []) {
   const { bots, findings, autoModCount } = result;
   const e = new EmbedBuilder().setColor(0x5865f2).setTitle('🔁 Move to Good Boy')
     .setDescription([
       bots.length ? `Found ${bots.length} other bot account${bots.length === 1 ? '' : 's'}: ${bots.map((b) => `**${b.name}**`).join(', ')}.` : 'No other bot accounts found in this server. (Medal is left alone.)',
       `Read **${(result.scannedMessages ?? 0).toLocaleString('en-US')}** messages in ${result.scannedChannels ?? 0} of ${result.totalChannels ?? 0} channels and threads (up to 1,000 per channel).${result.stoppedEarly ? ' I stopped after 12 minutes; run the scan again to finish.' : ''}`,
-      findings.length ? `Here is what they left behind that I can set up for you. **Nothing has changed yet.** Pick what to import:` : 'I found nothing to import automatically.',
+      findings.length ? `Here is what I found and processed automatically:` : 'I found nothing that can be imported automatically.',
       ...findings.map((f) => `**${f.id}. ${f.title}** · ${truncate(f.detail, 300)}`),
+      imported.length ? `**Import results**\n${imported.map((line) => `• ${line}`).join('\n')}` : null,
       result.memberFetchComplete === false ? '⚠️ Discord did not allow a full member-list fetch. I scanned the bot accounts already in my cache; enable the Server Members Intent in the Developer Portal and restart me for complete bot discovery.' : null,
       result.unreadable?.length ? `⚠️ I couldn't read ${result.unreadable.length} channel${result.unreadable.length === 1 ? '' : 's'} (${result.unreadable.slice(0, 6).map((id) => `<#${id}>`).join(' ')}${result.unreadable.length > 6 ? ' …' : ''}). If old logs are there, give me View Channel and Read Message History there and scan again.` : null,
       autoModCount ? `ℹ️ ${autoModCount} Discord AutoMod rule${autoModCount === 1 ? '' : 's'} (Server Settings > AutoMod) keep working after the old bots are removed.` : null,
       '**Not readable from Discord:** custom commands/tags (paste them with `/migrate tags`), each bot\'s private settings, and Statbot\'s history (run `/stats backfill` with days empty instead). TTS Bot users pick their voice again with `/tts voice`.',
     ].filter(Boolean).join('\n\n').slice(0, 4000));
-  const rows = [];
-  if (findings.length) {
-    const pickable = findings.filter((f) => !f.info);
-    if (pickable.length) rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${NS}:pick:${i.user.id}`).setPlaceholder('Choose what to import').setMinValues(1).setMaxValues(Math.min(25, pickable.length))
-      .addOptions(pickable.slice(0, 25).map((f) => ({ label: truncate(`${f.id}. ${f.title}`, 100), value: f.id, description: truncate(f.detail.replace(/<[@#&!]+\d+>/g, '…'), 100) })))));
-    rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${NS}:all:${i.user.id}`).setLabel('Import everything').setStyle(ButtonStyle.Success)));
-  }
-  return { embeds: [e], components: rows, allowedMentions: NOPING };
+  return { embeds: [e], components: [], allowedMentions: NOPING };
 }
 
 async function apply(i, m, ids) {
@@ -458,8 +452,15 @@ export const migrateCommand = {
       i.editReply({ content: `🔍 Scanning… channel ${p.done + 1} of ${p.total} (<#${p.current}>) · ${p.scannedMessages.toLocaleString('en-US')} messages read so far.`, allowedMentions: NOPING }).catch(() => {});
     };
     const result = await scanServer(i.guild, { onProgress });
-    scans.set(`${i.guildId}:${i.user.id}`, { result, at: Date.now() });
-    return i.editReply({ content: null, ...reportMessage(i, result) });
+    // Running /migrate scan is the administrator's instruction to import every supported finding.
+    // Apply each independently so one unsupported feature cannot block the rest.
+    const imported = [];
+    for (const f of result.findings.filter((x) => !x.info)) {
+      try { imported.push(`✅ ${f.title}: ${await applyFinding(m, i.guildId, f)}`); }
+      catch (e) { imported.push(`❌ ${f.title}: ${e.message}`); }
+    }
+    if (imported.length) m.db.addLog?.(i.guildId, 'core', 'security', `${i.user.username} automatically migrated ${imported.filter((x) => x.startsWith('✅')).length} item(s) from other bots`);
+    return i.editReply({ content: null, ...reportMessage(i, result, imported) });
   },
   components: [{
     prefix: `${NS}:`,
