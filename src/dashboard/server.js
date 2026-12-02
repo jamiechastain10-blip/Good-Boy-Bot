@@ -102,7 +102,7 @@ export async function startDashboard({ manager, client, db, logger, perms, dataD
   const hookHits = new Map();
   let lastAuthFailure = null; // safe, in-memory diagnostics; never includes OAuth codes or secrets
   let base = normalizeBase(process.env.DASHBOARD_BASE_URL, port); // refined below if the OS picks the port
-  const redirectUri = () => `${base}/callback`;
+  const redirectUri = () => `${base}/auth/callback`;
   const origin = () => new URL(base).origin;
   const secure = () => base.startsWith('https');
 
@@ -276,7 +276,7 @@ main{max-width:560px;padding:28px;background:#181b24;border:1px solid #2a2f3d;bo
     }
 
     // ---- OAuth: return from Discord
-    if (p === '/callback' && req.method === 'GET') {
+    if (['/auth/callback', '/callback'].includes(p) && req.method === 'GET') {
       const oauthError = url.searchParams.get('error');
       if (oauthError) {
         const denied = oauthError === 'access_denied';
