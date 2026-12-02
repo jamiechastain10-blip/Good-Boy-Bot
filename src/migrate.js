@@ -460,4 +460,4 @@ export const migrateCommand = {
     if (imported.length) m.db.addLog?.(i.guildId, 'core', 'security', `${i.user.username} automatically migrated ${imported.filter((x) => x.startsWith('✅')).length} item(s) from other bots`);
     return i.editReply({ content: null, ...reportMessage(i, result, imported) });
   },
-};};
+
