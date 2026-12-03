@@ -85,10 +85,10 @@ export function hierarchyError(guild, moderator, target, botMember) {
   if (target.id === guild.ownerId) return "You can't do that to the server owner.";
   if (target.id === botMember?.id) return "I can't do that to myself.";
   if (target.id === moderator.id) return "You can't do that to yourself.";
-  if (moderator.id !== guild.ownerId && target.roles.highest.position >= moderator.roles.highest.position) {
+  if (moderator.id !== guild.ownerId && target.roles.highest.comparePositionTo(moderator.roles.highest) >= 0) {
     return "That member's highest role is equal to or above yours.";
   }
-  if (botMember && target.roles.highest.position >= botMember.roles.highest.position) {
+  if (botMember && target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0) {
     return "That member's highest role is equal to or above mine. Move my role higher in Server Settings > Roles.";
   }
   return null;
@@ -176,8 +176,8 @@ export function roleGrantProblem(guild, role, actor, P) {
   if (role.managed) return `**${role.name}** is managed by an integration.`;
   if (DANGEROUS_BITS.some((b) => role.permissions.has(P[b]))) return `**${role.name}** has powerful permissions (like Administrator, Manage Server/Roles/Channels, ban/kick, timeout, delete messages or @everyone). I won't hand that out automatically.`;
   const me = guild.members.me;
-  if (me && role.position >= me.roles.highest.position) return `**${role.name}** is above my highest role - move my role up in Server Settings > Roles.`;
-  if (actor && actor.id !== guild.ownerId && role.position >= actor.roles.highest.position) return `**${role.name}** is at or above your own highest role.`;
+  if (me && role.comparePositionTo(me.roles.highest) >= 0) return `**${role.name}** is above my highest role - move my role up in Server Settings > Roles.`;
+  if (actor && actor.id !== guild.ownerId && role.comparePositionTo(actor.roles.highest) >= 0) return `**${role.name}** is at or above your own highest role.`;
   return null;
 }
 

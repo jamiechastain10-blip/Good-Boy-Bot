@@ -18,7 +18,7 @@
  * Nothing changes during the scan. Staff see a report, pick what to import, and only that is applied. Custom
  * commands (tags) can't be read from Discord at all, so /migrate tags takes them pasted in.
  */
-import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, PermissionFlagsBits, MessageFlags, ChannelType, AuditLogEvent } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags, ChannelType, AuditLogEvent } from 'discord.js';
 import { UserError, truncate } from './util.js';
 import { saveCommand } from '../modules/tags/index.js';
 import { postRoleMenu } from '../modules/roles/index.js';
@@ -27,14 +27,13 @@ const EPH = MessageFlags.Ephemeral;
 const NOPING = { parse: [] };
 const NS = 'mig';
 
-// Bots this replaces (by their public ids, with a name fallback). Medal is left alone on purpose.
+// Known bot IDs provide friendly names; all other bots are discovered dynamically. Medal is left alone.
 export const KNOWN_BOTS = {
   '235148962103951360': 'Carl-bot', '204255221017214977': 'YAGPDB', '491769129318088714': 'Statbot', '513423712582762502': 'TTS Bot',
   // 3.0
   '368521195940741122': 'Lawliet', '159985870458322944': 'MEE6', '155149108183695360': 'Dyno', '437808476106784770': 'Arcane', '172002275412279296': 'Tatsu', '282859044593598464': 'ProBot',
 };
 export const MEE6_ID = '159985870458322944';
-const NAME_RE = /carl|yagpdb|statbot|tts|lawliet|mee6|dyno|arcane|tatsu|probot/i;
 
 // ------------------------------------------------------------------ role menus made of buttons or dropdowns (3.0)
 const emojiText = (e) => (!e ? null : e.id ? `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>` : e.name ?? null);
@@ -76,8 +75,12 @@ export async function mee6Levels(guildId, { fetchFn = globalThis.fetch, pages = 
 }
 
 export function oldBots(guild) {
-  return [...(guild.members?.cache?.values?.() ?? [])].filter((m) => m.user?.bot && m.id !== guild.members?.me?.id && (KNOWN_BOTS[m.id] || (NAME_RE.test(m.user.username ?? '') && !/medal/i.test(m.user.username ?? ''))))
-    .map((m) => ({ id: m.id, name: KNOWN_BOTS[m.id] ?? m.user.username }));
+  // Discover every other bot in the guild, not just a maintained allow-list. The allow-list
+  // supplies friendly names for known bots; unknown bots are still scanned and reported.
+  return [...(guild.members?.cache?.values?.() ?? [])]
+    .filter((member) => member.user?.bot && member.id !== guild.members?.me?.id && !/medal/i.test(member.user.username ?? ''))
+    .map((member) => ({ id: member.id, name: KNOWN_BOTS[member.id] ?? member.user.globalName ?? member.user.username ?? 'Unknown bot' }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Custom emojis, keycaps (1️⃣ is a digit + U+FE0F + U+20E3) and normal emojis (with skin tones and joined sequences).
@@ -149,6 +152,9 @@ const LOG_KINDS = [
 
 /** Looks through the server. Read-only. */
 export async function scanServer(guild, { perChannel = 1000, timeBudgetMs = 12 * 60000, onProgress } = {}) {
+  // The default cache is not a complete guild member list. Fetch members before bot discovery;
+  // if the privileged intent is unavailable, continue with cache and explicitly report partial discovery.
+  const memberFetchComplete = await guild.members.fetch().then(() => true).catch(() => false);
   const bots = oldBots(guild);
   const botIds = new Set(bots.map((b) => b.id));
   const botName = new Map(bots.map((b) => [b.id, b.name]));
@@ -290,7 +296,7 @@ export async function scanServer(guild, { perChannel = 1000, timeBudgetMs = 12 *
   }
   const automod = await guild.autoModerationRules?.fetch?.().catch(() => null);
   const autoModCount = automod?.size ?? 0;
-  return { bots, findings, autoModCount, scannedChannels: done, totalChannels: channels.length, scannedMessages, stoppedEarly, unreadable };
+  return { bots, findings, autoModCount, memberFetchComplete, scannedChannels: done, totalChannels: channels.length, scannedMessages, stoppedEarly, unreadable };
 }
 
 /** Applies one finding. Returns a short line for the report. */
@@ -389,28 +395,21 @@ export function parseTagPaste(text) {
 }
 
 // ------------------------------------------------------------------ the command
-const scans = new Map(); // `${guild}:${user}` -> { result, at }
-
-function reportMessage(i, result) {
+function reportMessage(i, result, imported = []) {
   const { bots, findings, autoModCount } = result;
   const e = new EmbedBuilder().setColor(0x5865f2).setTitle('🔁 Move to Good Boy')
     .setDescription([
-      bots.length ? `Found: ${bots.map((b) => `**${b.name}**`).join(', ')}.` : 'No Carl-bot, YAGPDB, Statbot or TTS Bot found in this server. (Medal is left alone.)',
+      bots.length ? `Found ${bots.length} other bot account${bots.length === 1 ? '' : 's'}: ${bots.map((b) => `**${b.name}**`).join(', ')}.` : 'No other bot accounts found in this server. (Medal is left alone.)',
       `Read **${(result.scannedMessages ?? 0).toLocaleString('en-US')}** messages in ${result.scannedChannels ?? 0} of ${result.totalChannels ?? 0} channels and threads (up to 1,000 per channel).${result.stoppedEarly ? ' I stopped after 12 minutes; run the scan again to finish.' : ''}`,
-      findings.length ? `Here is what they left behind that I can set up for you. **Nothing has changed yet.** Pick what to import:` : 'I found nothing to import automatically.',
+      findings.length ? `Here is what I found and processed automatically:` : 'I found nothing that can be imported automatically.',
       ...findings.map((f) => `**${f.id}. ${f.title}** · ${truncate(f.detail, 300)}`),
+      imported.length ? `**Import results**\n${imported.map((line) => `• ${line}`).join('\n')}` : null,
+      result.memberFetchComplete === false ? '⚠️ Discord did not allow a full member-list fetch. I scanned the bot accounts already in my cache; enable the Server Members Intent in the Developer Portal and restart me for complete bot discovery.' : null,
       result.unreadable?.length ? `⚠️ I couldn't read ${result.unreadable.length} channel${result.unreadable.length === 1 ? '' : 's'} (${result.unreadable.slice(0, 6).map((id) => `<#${id}>`).join(' ')}${result.unreadable.length > 6 ? ' …' : ''}). If old logs are there, give me View Channel and Read Message History there and scan again.` : null,
       autoModCount ? `ℹ️ ${autoModCount} Discord AutoMod rule${autoModCount === 1 ? '' : 's'} (Server Settings > AutoMod) keep working after the old bots are removed.` : null,
       '**Not readable from Discord:** custom commands/tags (paste them with `/migrate tags`), each bot\'s private settings, and Statbot\'s history (run `/stats backfill` with days empty instead). TTS Bot users pick their voice again with `/tts voice`.',
     ].filter(Boolean).join('\n\n').slice(0, 4000));
-  const rows = [];
-  if (findings.length) {
-    const pickable = findings.filter((f) => !f.info);
-    if (pickable.length) rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${NS}:pick:${i.user.id}`).setPlaceholder('Choose what to import').setMinValues(1).setMaxValues(Math.min(25, pickable.length))
-      .addOptions(pickable.slice(0, 25).map((f) => ({ label: truncate(`${f.id}. ${f.title}`, 100), value: f.id, description: truncate(f.detail.replace(/<[@#&!]+\d+>/g, '…'), 100) })))));
-    rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${NS}:all:${i.user.id}`).setLabel('Import everything').setStyle(ButtonStyle.Success)));
-  }
-  return { embeds: [e], components: rows, allowedMentions: NOPING };
+  return { embeds: [e], components: [], allowedMentions: NOPING };
 }
 
 async function apply(i, m, ids) {
@@ -427,9 +426,9 @@ async function apply(i, m, ids) {
 
 export const migrateCommand = {
   access: 'admin',
-  data: new SlashCommandBuilder().setName('migrate').setDescription('Move from Carl-bot, YAGPDB, Statbot and TTS Bot to Good Boy')
+  data: new SlashCommandBuilder().setName('migrate').setDescription('Automatically migrate supported features from other bots')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addSubcommand((s) => s.setName('scan').setDescription('Find what the other bots set up, and choose what to import (nothing changes until you pick)'))
+    .addSubcommand((s) => s.setName('scan').setDescription('Scan and automatically import supported bot features'))
     .addSubcommand((s) => s.setName('tags').setDescription('Paste custom commands from another bot').addStringOption((o) => o.setName('commands').setDescription('A name on its own line, the reply under it; split commands with ---').setRequired(true).setMaxLength(4000))),
   async execute(i, m) {
     const sub = i.options.getSubcommand();
@@ -451,18 +450,14 @@ export const migrateCommand = {
       i.editReply({ content: `🔍 Scanning… channel ${p.done + 1} of ${p.total} (<#${p.current}>) · ${p.scannedMessages.toLocaleString('en-US')} messages read so far.`, allowedMentions: NOPING }).catch(() => {});
     };
     const result = await scanServer(i.guild, { onProgress });
-    scans.set(`${i.guildId}:${i.user.id}`, { result, at: Date.now() });
-    return i.editReply({ content: null, ...reportMessage(i, result) });
+    // Running /migrate scan is the administrator's instruction to import every supported finding.
+    // Apply each independently so one unsupported feature cannot block the rest.
+    const imported = [];
+    for (const f of result.findings.filter((x) => !x.info)) {
+      try { imported.push(`✅ ${f.title}: ${await applyFinding(m, i.guildId, f)}`); }
+      catch (e) { imported.push(`❌ ${f.title}: ${e.message}`); }
+    }
+    if (imported.length) m.db.addLog?.(i.guildId, 'core', 'security', `${i.user.username} automatically migrated ${imported.filter((x) => x.startsWith('✅')).length} item(s) from other bots`);
+    return i.editReply({ content: null, ...reportMessage(i, result, imported) });
   },
-  components: [{
-    prefix: `${NS}:`,
-    async execute(i, m) {
-      const [, kind, owner] = i.customId.split(':');
-      if (owner !== i.user.id) throw new UserError('That belongs to someone else. Run `/migrate scan` yourself.');
-      const s = scans.get(`${i.guildId}:${i.user.id}`);
-      if (kind === 'pick') return apply(i, m, [...(i.values ?? [])]);
-      if (kind === 'all') return apply(i, m, (s?.result.findings ?? []).filter((f) => !f.info).map((f) => f.id));
-      throw new UserError('That button is no longer active.');
-    },
-  }],
-};
+
