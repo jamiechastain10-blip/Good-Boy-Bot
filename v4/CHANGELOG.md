@@ -1,6 +1,9 @@
 # Good Boy changes
 
 ## 4.1.4
+<!-- members -->
+The dashboard sign-in and bot migration tools have been improved. Server admins can now complete supported migration fixes directly from the scan, with clearer feedback when member discovery is incomplete.
+<!-- /members -->
 
 **Discord OAuth callback and dashboard sign-in fixes.** The dashboard now uses the `/auth/callback` route consistently and continues to accept the legacy `/callback` route.
 
