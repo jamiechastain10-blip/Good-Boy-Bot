@@ -1,5 +1,15 @@
 # Good Boy changes
 
+## 4.1.4
+
+**Discord OAuth callback and dashboard sign-in fixes.** The dashboard now uses the `/auth/callback` route consistently and continues to accept the legacy `/callback` route.
+
+**Migration scan improvements.** Supported migration findings are applied automatically. Bot discovery checks the server's members and reports when discovery is incomplete; Medal is excluded from migration discovery.
+
+**Role hierarchy handling.** Role position comparisons now use Discord.js's role comparison API, avoiding incorrect hierarchy checks.
+
+**OAuth diagnostics.** Authentication failures include a sanitized diagnostic detail to make sign-in problems easier to identify.
+
 ## 4.1.3
 <!-- members -->
 Server admins can now find the verification-panel publishing controls in the dashboard's dedicated Panels tab, making it easier to put the verification panel where new members can use it.
