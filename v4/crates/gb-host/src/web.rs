@@ -403,7 +403,13 @@ async fn callback(State(web): State<Shared>, Query(q): Query<Callback>) -> Respo
     let redirect = format!("{}/auth/callback", web.address);
     let got: Result<Value, String> = async {
         let r = web.http.post("https://discord.com/api/v10/oauth2/token").form(&[("client_id", id.as_str()), ("client_secret", secret.as_str()), ("grant_type", "authorization_code"), ("code", code.as_str()), ("redirect_uri", redirect.as_str())]).send().await.map_err(|_| "Discord could not be reached.".to_string())?;
-        if !r.status().is_success() { return Err("Discord refused the sign-in.".into()); }
+        let status = r.status();
+        if !status.is_success() {
+            let detail = r.json::<Value>().await.ok();
+            let error = detail.as_ref().and_then(|v| v["error"].as_str()).unwrap_or("unknown_error");
+            let description = detail.as_ref().and_then(|v| v["error_description"].as_str()).unwrap_or("No details were returned.");
+            return Err(format!("Discord refused the sign-in ({status}: {error}). {description}"));
+        }
         r.json().await.map_err(|_| "Discord's answer was not understood.".to_string())
     }.await;
     let token = match got { Ok(v) => v["access_token"].as_str().map(str::to_string), Err(e) => return back(&e) };

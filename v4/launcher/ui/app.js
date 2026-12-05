@@ -1246,6 +1246,19 @@
     });
   }
   // ---- Server setup: build a layout's roles and channels and connect them to the bot, or check a server that is already set up
+  function pagePanels() {
+    return withServer('Panels', 'Every panel this server can publish from the dashboard', async (guild) => {
+      const servers = await call('servers');
+      const server = servers.find((x) => x.id === guild);
+      const available = (server?.modules || []).filter((m) => PANELS[m.id]);
+      if (!available.length) return [h('div', { class: 'card empty' }, h('h2', {}, 'No panels available'), h('p', { class: 'muted' }, 'Turn on a module that provides a panel, such as Tickets, Music or Verification. Its panel will appear here.'))];
+      const results = await Promise.all(available.map(async (m) => {
+        const settings = await call('settings', { guild, module: m.id });
+        return panelCard({ id: guild }, m, settings, '-' + m.id);
+      }));
+      return [h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Choose a channel, review the preview and publish each panel.'), ...results)];
+    });
+  }
   function pageSetup() {
     return withServer('Server setup', 'Build the roles and channels a server needs, or tidy the one you have', async (guild) => {
       const box = h('div', { class: 'stack big' });
@@ -1684,18 +1697,20 @@
       g.waiting ? h('p', { class: 'note' }, `${plural(g.waiting, 'more module from version 3 is', 'more modules from version 3 are')} turned on in this server. Their settings and data are kept, and each one returns as it is rebuilt.`) : null,
     ].filter(Boolean);
   }
-  // Panels people post from the dashboard, as in version 3: the ticket buttons and the music player.
+  // Panels people post from the dashboard: ticket buttons, the music player and verification.
   const PANELS = {
     support: { title: 'Post the ticket panel', about: 'The buttons members press to open a ticket. Post it again after adding your own ticket types.', wording: true },
     music: { title: 'Post the music player', about: 'The player with buttons. Posting it again moves it to the new channel.', wording: false },
+    'member-management': { title: 'Post the verification panel', about: 'Post the Verify me button after setting the verified role (and optional waiting role) in this module.', wording: false },
   };
-  function panelCard(g, m, r) {
+  function panelCard(g, m, r, suffix = '') {
     const p = PANELS[m.id];
+    const fieldId = (name) => `panel-${name}${suffix}`;
     const text = (r.channels || []).filter((c) => c.kind !== 'category' && c.kind !== 'voice');
-    const ch = h('select', { id: 'panel-ch' }, text.length ? text.map((c) => h('option', { value: c.id }, `# ${c.name}`)) : h('option', { value: '' }, 'Start the bot to pick a channel'));
-    const title = h('input', { id: 'panel-title', value: 'Need help?', maxlength: 200 });
-    const words = h('textarea', { id: 'panel-text', rows: 3, maxlength: 1500 }, 'Press the button that fits your problem. A private channel opens for you and our staff.');
-    const pin = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'panel-pin', checked: true });
+    const ch = h('select', { id: fieldId('ch') }, text.length ? text.map((c) => h('option', { value: c.id }, `# ${c.name}`)) : h('option', { value: '' }, 'Start the bot to pick a channel'));
+    const title = h('input', { id: fieldId('title'), value: 'Need help?', maxlength: 200 });
+    const words = h('textarea', { id: fieldId('text'), rows: 3, maxlength: 1500 }, 'Press the button that fits your problem. A private channel opens for you and our staff.');
+    const pin = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: fieldId('pin'), checked: true });
     const preview = h('div', { class: 'dpreview' }, h('p', { class: 'muted small' }, 'Loading the preview…'));
     let timer = null;
     const refresh = () => { clearTimeout(timer); timer = setTimeout(async () => {
@@ -1711,9 +1726,9 @@
     }) }, 'Post it');
     return h('div', { class: 'card panelcard' },
       h('div', { class: 'stack' }, h('div', {}, h('h2', {}, p.title), h('p', { class: 'muted small' }, p.about)),
-        h('div', { class: 'field' }, h('label', { for: 'panel-ch' }, 'Channel'), ch),
-        ...(p.wording ? [h('div', { class: 'field' }, h('label', { for: 'panel-title' }, 'Title'), title), h('div', { class: 'field' }, h('label', { for: 'panel-text' }, 'Text'), words)] : []),
-        h('label', { class: 'row pinrow', for: 'panel-pin' }, h('span', {}, h('strong', {}, 'Pin it in the channel'), h('span', { class: 'muted small' }, ' so it stays easy to find')), pin),
+        h('div', { class: 'field' }, h('label', { for: fieldId('ch') }, 'Channel'), ch),
+        ...(p.wording ? [h('div', { class: 'field' }, h('label', { for: fieldId('title') }, 'Title'), title), h('div', { class: 'field' }, h('label', { for: fieldId('text') }, 'Text'), words)] : []),
+        h('label', { class: 'row pinrow', for: fieldId('pin') }, h('span', {}, h('strong', {}, 'Pin it in the channel'), h('span', { class: 'muted small' }, ' so it stays easy to find')), pin),
         h('div', { class: 'btns' }, post)),
       h('div', { class: 'stack' }, h('span', { class: 'muted small' }, 'How it will look in Discord'), preview));
   }
@@ -1975,11 +1990,12 @@
     const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'),
       h('div', { class: 'grow' }, h('h1', {}, m.name), h('p', { class: 'muted' }, m.about)), modStatus(m), moduleSwitch(g, m, () => draw()));
     call('settings', { guild: g.id, module: m.id }).then((r) => {
-      const tabs = [['setup', 'Setup'], ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
+      const tabs = [['setup', 'Setup'], ...(PANELS[m.id] ? [['panels', 'Panels']] : []), ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
         .filter(([k]) => k === 'commands' || k === 'where' || k === 'history' || (k === 'who' ? (r.permissions || []).length : r.settings.some((d) => TAB_OF(d.kind) === k)));
       S.modTab = tabs.some(([k]) => k === S.modTab) ? S.modTab : tabs[0][0];
       bar.replaceChildren(...tabs.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.modTab === k), onclick: (e) => { S.modTab = k; for (const b of bar.children) b.setAttribute('aria-selected', String(b === e.currentTarget)); tab(); } }, l)));
       function tab() {
+        if (S.modTab === 'panels') { body.replaceChildren(panelCard(g, m, r)); return; }
         if (S.modTab === 'where') { body.replaceChildren(whereCard(g, m, r)); return; }
         if (S.modTab === 'who') { body.replaceChildren(whoCard(g, m, r)); return; }
         if (S.modTab === 'history') { body.replaceChildren(historyCard(g, m)); return; }
@@ -1990,7 +2006,7 @@
         }
         const intro = { setup: 'The channels and roles this module uses.', settings: 'Switches and choices.', advanced: 'Numbers, lists and text you can fine-tune.' }[S.modTab];
         const part = { ...r, settings: r.settings.filter((d) => TAB_OF(d.kind) === S.modTab && !(m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)) && !(m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key))) };
-        body.replaceChildren(...(S.modTab === 'setup' && PANELS[m.id] ? [panelCard(g, m, r)] : []), ...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []), ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []), ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []), ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []), h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)));
+        body.replaceChildren(...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []), ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []), ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []), ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []), h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)));
       }
       tab();
     }, (e) => body.replaceChildren(h('p', { class: 'msg bad' }, e.message)));
@@ -2321,7 +2337,7 @@
   }
 
   // the same names and order as the Good Boy version 3 dashboard, so nobody has to learn a new map
-  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
+  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
     access: ['Access', () => window.GBAccess.page(accessKit()), 'Bot'], support: ['Support', () => window.GBAccess.supportPage(accessKit()), 'Bot'] };
   // what the Access and Support pages (access.js) use from here
   const accessKit = () => ({ h, call, toast, busy, bot: (what) => window.GBApp.bot(what) });
@@ -2332,7 +2348,7 @@
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Fun', ['arcade', 'fishing', 'music']],
-    ['Tools', ['setup', 'lists', 'commands']],
+    ['Tools', ['setup', 'panels', 'lists', 'commands']],
     ['Bot', ['support', 'checkup', 'switch', 'activity', 'updates', 'whatsnew', 'access', 'bot', 'help']],
   ];
   function navMenu(pages) {

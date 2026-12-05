@@ -1,6 +1,36 @@
 # Good Boy changes
 
+## 4.1.4
+<!-- members -->
+The dashboard sign-in and bot migration tools have been improved. Server admins can now complete supported migration fixes directly from the scan, with clearer feedback when member discovery is incomplete.
+<!-- /members -->
+
+**Discord OAuth callback and dashboard sign-in fixes.** The dashboard now uses the `/auth/callback` route consistently and continues to accept the legacy `/callback` route.
+
+**Migration scan improvements.** Supported migration findings are applied automatically. Bot discovery checks the server's members and reports when discovery is incomplete; Medal is excluded from migration discovery.
+
+**Role hierarchy handling.** Role position comparisons now use Discord.js's role comparison API, avoiding incorrect hierarchy checks.
+
+**OAuth diagnostics.** Authentication failures include a sanitized diagnostic detail to make sign-in problems easier to identify.
+
+## 4.1.3
+<!-- members -->
+Server admins can now find the verification-panel publishing controls in the dashboard's dedicated Panels tab, making it easier to put the verification panel where new members can use it.
+<!-- /members -->
+
+**Verification panel is easier to find.** The launcher now has a dedicated Panels tab for modules that can publish panels, including verification. The action is no longer hidden inside Setup.
+
+**Welcome and goodbye connection recovery.** When Discord only accepts a reduced-intent connection, Good Boy now retries the full intent set automatically every minute. This allows member join and leave events to recover after Server Members Intent is enabled, without a manual restart. Discord action failures now include the server ID in the process log.
+
+
 The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
+
+## 4.1.2
+<!-- members -->
+Discord command registration is fixed. Good Boy now checks every slash-command and sub-command description before sending it to Discord, fills in missing descriptions, and keeps descriptions within Discord's 100-character limit.
+<!-- /members -->
+
+**Fix: slash commands register successfully.** Discord rejects a command list if even one command or sub-command has an empty or overlong description. Good Boy now supplies a safe fallback when a description is missing, trims whitespace and limits descriptions to 100 characters. A regression test checks every registered command, sub-command and nested group.
 
 ## 4.1.1
 <!-- members -->

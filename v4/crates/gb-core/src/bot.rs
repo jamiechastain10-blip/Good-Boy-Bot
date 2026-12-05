@@ -1483,6 +1483,13 @@ impl Bot {
                 let ev = CommandEvent { guild: guild.into(), place: Place::channel(channel), member: admin, name: "music".into(), sub: Some("player".into()), at_ms: now, from_form: true, ..Default::default() };
                 self.music(guild).command(&ev)
             }
+            m if m == welcome::MODULE => {
+                let admin = crate::Member { perms: crate::perms::ADMINISTRATOR, ..Default::default() };
+                let mut args = std::collections::BTreeMap::new();
+                args.insert("channel".to_string(), channel.to_string());
+                let ev = CommandEvent { guild: guild.into(), place: Place::channel(channel), member: admin, name: "verify".into(), sub: Some("panel".into()), args, at_ms: now, from_form: true, ..Default::default() };
+                self.members(guild, "").command(&ev, &mut |lo, hi| lo.max(hi))
+            }
             _ => return Err("This module has no panel to post.".into()),
         };
         // the first action is the answer meant for whoever asked; the launcher says it itself

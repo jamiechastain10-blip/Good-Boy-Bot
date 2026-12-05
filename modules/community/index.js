@@ -209,7 +209,7 @@ async function applyRewards(ctx, member, level) {
   const keep = stack ? earned : earned.slice(-1);
   const drop = stack ? [] : rewards.filter((r) => !keep.includes(r));
   const me = guild.members.me;
-  const ok = (id) => { const r = guild.roles.cache.get(id); return r && !r.managed && me && r.position < me.roles.highest.position ? r : null; };
+  const ok = (id) => { const r = guild.roles.cache.get(id); return r && !r.managed && me && r.comparePositionTo(me.roles.highest) < 0 ? r : null; };
   for (const r of keep) { const role = ok(r.roleId); if (role && !member.roles.cache.has(role.id)) await member.roles.add(role, `Level ${r.level} reward`).catch(() => {}); }
   for (const r of drop) { const role = ok(r.roleId); if (role && member.roles.cache.has(role.id)) await member.roles.remove(role, 'Replaced by a higher reward').catch(() => {}); }
 }
@@ -689,8 +689,8 @@ export default {
         const me = i.guild.members.me;
         if (role.managed || role.id === i.guild.id) throw new UserError("That role can't be used.");
         if (DANGEROUS.some((p) => role.permissions.has(p))) throw new UserError('That role has powerful permissions - I won\'t hand it out automatically.');
-        if (role.position >= me.roles.highest.position) throw new UserError('Move my role above that role first.');
-        if (i.user.id !== i.guild.ownerId && role.position >= i.member.roles.highest.position) throw new UserError('You can only reward roles below your own highest role.');
+        if (role.comparePositionTo(me.roles.highest) >= 0) throw new UserError('Move my role above that role first.');
+        if (i.user.id !== i.guild.ownerId && role.comparePositionTo(i.member.roles.highest) >= 0) throw new UserError('You can only reward roles below your own highest role.');
         ctx.data.set(`reward:${String(level).padStart(4, '0')}`, role.id);
         await i.reply({ content: `Reaching level **${level}** now grants **${role.name}**.`, flags: EPH, allowedMentions: NOPING });
       },

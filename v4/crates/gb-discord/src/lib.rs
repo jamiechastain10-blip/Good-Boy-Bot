@@ -77,6 +77,12 @@ fn files_of(card: &Card) -> Vec<twilight_model::http::attachment::Attachment> {
 fn flags(card: &Card) -> MessageFlags {
     if card.private { MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL } else { MessageFlags::IS_COMPONENTS_V2 }
 }
+/// Discord requires every slash-command and sub-command description to contain 1–100 characters.
+fn discord_description(value: &str, fallback: &str) -> String {
+    let value = value.trim();
+    if value.is_empty() { return fallback.chars().take(100).collect(); }
+    value.chars().take(100).collect()
+}
 fn option_json(o: &Opt) -> serde_json::Value {
     // Discord's option types: 3 = text, 4 = a whole number, 6 = a member picker, 7 = a channel picker, 8 = a role picker
     let mut v = json!({ "name": o.name, "description": o.about, "required": o.required });
@@ -115,12 +121,12 @@ pub fn commands() -> Vec<Command> {
                 let mut out: Vec<serde_json::Value> = Vec::new();
                 for s in c.subs {
                     match s.name.split_once(' ') {
-                        None => out.push(json!({ "type": 1, "name": s.name, "description": s.about, "options": [] })),
+                        None => out.push(json!({ "type": 1, "name": s.name, "description": discord_description(s.about, &format!("Run {}", s.name)), "options": [] })),
                         Some((group, part)) => {
-                            let leaf = json!({ "type": 1, "name": part, "description": s.about, "options": [] });
+                            let leaf = json!({ "type": 1, "name": part, "description": discord_description(s.about, &format!("Run {}", part)), "options": [] });
                             match out.iter_mut().find(|o| o["type"] == 2 && o["name"] == group) {
                                 Some(g) => g["options"].as_array_mut().unwrap().push(leaf),
-                                None => out.push(json!({ "type": 2, "name": group, "description": gb_core::bot::group_about(c.name, group), "options": [leaf] })),
+                                None => out.push(json!({ "type": 2, "name": group, "description": discord_description(gb_core::bot::group_about(c.name, group), "More options"), "options": [leaf] })),
                             }
                         }
                     }
@@ -128,7 +134,7 @@ pub fn commands() -> Vec<Command> {
                 out
             };
             // contexts [0] = servers only
-            serde_json::from_value(json!({ "name": c.name, "description": c.about, "type": 1, "options": options, "contexts": [0], "version": "1" })).expect("a command Discord's library accepts")
+            serde_json::from_value(json!({ "name": c.name, "description": discord_description(c.about, &format!("Run /{}", c.name)), "type": 1, "options": options, "contexts": [0], "version": "1" })).expect("a command Discord's library accepts")
         })
         // right-click > Apps > Warn member (Good Boy 3's user command): opens the warning form for that member
         // right-click > Apps: Good Boy 3's user commands
@@ -1136,7 +1142,7 @@ impl Link {
         tokio::spawn(async move {
             let kept = matches!(action, Action::Kick { .. } | Action::Ban { .. } | Action::Unban { .. } | Action::Timeout { .. }).then(|| action.clone());
             if let Err(why) = link.perform(guild, action).await {
-                eprintln!("{why}");
+                eprintln!("Good Boy Discord action failed in server {guild}: {why}");
                 // a case for something Discord refused does not stay in the history
                 if let Some(kept) = kept { link.bot.action_refused(&guild.to_string(), &kept); }
             }
@@ -2606,11 +2612,25 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
     (ctl.report)(Status::Connecting);
     let mut online = false;
     let mut last_backup_check = 0i64;
+    let mut last_intent_retry = now_ms();
     let mut last_hub_update = 0i64;
     loop {
         let event = tokio::select! {
             _ = ctl.stop.changed() => { link.close_windows_for_restart().await; shard.close(twilight_gateway::CloseFrame::NORMAL); break; }
             _ = clock.tick() => {
+                // If Discord initially accepted a reduced-intent connection, retry the full intent set
+                // automatically. This recovers member join/leave events after an intent is enabled
+                // without requiring the owner to manually restart Good Boy.
+                if online && attempt > 0 && now_ms() - last_intent_retry >= 60_000 {
+                    last_intent_retry = now_ms();
+                    shard.close(twilight_gateway::CloseFrame::NORMAL);
+                    attempt = 0;
+                    online = false;
+                    shard = connect_shard(&token, attempts[0].0);
+                    link.voice.set_gateway(shard.sender());
+                    (ctl.report)(Status::Connecting);
+                    continue;
+                }
                 // the weekly server backups (looked at every 6 hours, as in Good Boy 3)
                 if now_ms() - last_backup_check >= 6 * 3_600_000 {
                     last_backup_check = now_ms();
@@ -3079,7 +3099,24 @@ mod tests {
         // /ticket has its groups, as in Good Boy 3
         let ticket = list.iter().find(|c| c.name == "ticket").unwrap();
         assert!(ticket.options.iter().any(|o| o.name == "type" && o.kind == K::SubCommandGroup && o.options.as_ref().unwrap().iter().map(|x| x.name.as_str()).collect::<Vec<_>>() == ["add", "remove", "list"]));
-        assert!(list.iter().all(|c| c.description.len() <= 100));
+        for c in &list {
+            // Discord context-menu commands (user/message) require an empty description.
+            if c.kind != twilight_model::application::command::CommandType::ChatInput {
+                assert!(c.description.is_empty(), "context-menu command {} must have an empty description", c.name);
+                continue;
+            }
+            let valid = |s: &str| (1..=100).contains(&s.chars().count());
+            assert!(valid(&c.description), "command {} has invalid description {:?}", c.name, c.description);
+            for o in &c.options {
+                assert!(valid(&o.description), "option {} of {} has invalid description {:?}", o.name, c.name, o.description);
+                for child in o.options.as_deref().unwrap_or_default() {
+                    assert!(valid(&child.description), "subcommand {} of {} has invalid description {:?}", child.name, c.name, child.description);
+                }
+            }
+        }
+        assert_eq!(discord_description("", "Run /test"), "Run /test");
+        assert_eq!(discord_description("  ", "Fallback"), "Fallback");
+        assert_eq!(discord_description(&"x".repeat(120), "Fallback").chars().count(), 100);
     }
     #[test]
     fn a_thread_counts_as_its_channel_and_category() {

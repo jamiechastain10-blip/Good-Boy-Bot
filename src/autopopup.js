@@ -31,11 +31,25 @@ const TYPED = new Set([STRING, INTEGER, BOOLEAN, USER, CHANNEL, ROLE, MENTIONABL
 // Text options under these names get a big paragraph box.
 const LONG = /^(reason|message|text|content|description|idea|note|notes|bio|body|summary|details|question)$/;
 
+/** Keep every description Discord receives within its 1–100 character limit. */
+function validDescription(value, fallback) {
+  const description = String(value ?? '').trim().slice(0, 100);
+  return description || String(fallback ?? 'Command option').trim().slice(0, 100) || 'Command option';
+}
+
 /** The command JSON Discord gets: every typed option removed, subcommands kept. */
 export function stripOptions(json) {
-  const strip = (opts) => (opts ?? []).filter((o) => !TYPED.has(o.type)).map((o) => ({ ...o, options: strip(o.options) }));
+  const strip = (opts) => (opts ?? []).filter((o) => !TYPED.has(o.type)).map((o) => ({
+    ...o,
+    description: validDescription(o.description, o.name),
+    options: strip(o.options),
+  }));
   if (json.type && json.type !== 1) return json;
-  return { ...json, options: strip(json.options) };
+  return {
+    ...json,
+    description: validDescription(json.description, json.name),
+    options: strip(json.options),
+  };
 }
 
 /** The typed options of the subcommand that ran (or of the command itself). */
