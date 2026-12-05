@@ -454,3 +454,26 @@ fn a_member_appeals_from_the_button_on_their_dm() {
     let sent = command(&bot, &kai, "appeal", None, &[("case", case), ("why", "It was a mistake")], None, NOW + 1000);
     assert!(said(&sent).contains("was sent to staff"), "{}", said(&sent));
 }
+
+#[test]
+fn a_banned_member_can_appeal_from_their_dm_and_being_taken_back_unbans_them() {
+    let (_t, bot) = bot();
+    bot.db.get().set_module_enabled(G, "moderation", true).unwrap();
+    bot.settings.set(G, "moderation", "logChannel", &serde_json::json!(CH)).unwrap();
+    bot.settings.set(G, "moderation", "appealChannel", &serde_json::json!(CH)).unwrap();
+    let boss = member("900000000000000001", "Boss", ADMINISTRATOR);
+    let kai = member("900000000000000051", "Kai", 0);
+    let out = command(&bot, &boss, "ban", None, &[("reason", "raiding"), ("duration", "7d")], Some(kai.clone()), NOW);
+    // the DM with its Appeal button goes out before the ban, while Kai still shares the server with the bot
+    let dm = out.iter().position(|a| matches!(a, Action::Dm { card, .. } if card.buttons.iter().any(|b| b.id.starts_with(gb_core::moderation::APPEAL_DM)))).expect("an Appeal button on the ban DM");
+    let ban = out.iter().position(|a| matches!(a, Action::Ban { .. })).expect("the ban");
+    assert!(dm < ban);
+    let button = match &out[dm] { Action::Dm { card, .. } => card.buttons.iter().find(|b| b.id.starts_with(gb_core::moderation::APPEAL_DM)).unwrap().clone(), _ => unreachable!() };
+    let (_, case) = button.id.strip_prefix(gb_core::moderation::APPEAL_DM).unwrap().split_once(':').unwrap();
+    let sent = command(&bot, &kai, "appeal", None, &[("case", case), ("why", "Wrong person")], None, NOW + 1000);
+    assert!(said(&sent).contains("was sent to staff"), "{}", said(&sent));
+    let done = bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: gb_core::Place::channel(CH), member: boss.clone(), id: "mapp:yes:1".into(), at_ms: NOW + 2000, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(done.iter().any(|a| matches!(a, Action::Unban { user, .. } if user == &kai.id)), "{done:?}");
+    assert!(done.iter().any(|a| matches!(a, Action::Dm { card, .. } if card.lines.join(" ").contains("unbanned"))));
+    assert!(bot.db.get().data_get(G, "moderation", &format!("tempban:{}", kai.id)).ok().flatten().is_none(), "the timed ban is gone too");
+}
