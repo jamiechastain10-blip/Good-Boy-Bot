@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "gb-art"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "gif",
  "resvg",
@@ -1860,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "gb-cli"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "gb-core",
  "gb-data",
@@ -1874,7 +1874,7 @@ dependencies = [
 
 [[package]]
 name = "gb-core"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "gb-art",
  "gb-data",
@@ -1890,7 +1890,7 @@ dependencies = [
 
 [[package]]
 name = "gb-data"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1901,7 +1901,7 @@ dependencies = [
 
 [[package]]
 name = "gb-discord"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "async-trait",
  "base64 0.21.7",
@@ -1927,11 +1927,12 @@ dependencies = [
 
 [[package]]
 name = "gb-host"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "axum",
  "base64 0.21.7",
  "ed25519-dalek",
+ "futures-util",
  "gb-art",
  "gb-core",
  "gb-data",
@@ -1945,12 +1946,13 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "tokio-tungstenite 0.26.2",
  "tower",
 ]
 
 [[package]]
 name = "gb-launcher"
-version = "4.1.5"
+version = "4.1.6"
 dependencies = [
  "gb-host",
  "serde_json",
