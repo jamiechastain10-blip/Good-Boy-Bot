@@ -195,17 +195,17 @@ impl Desk {
                         match k.as_str() {
                             "on" => own.on = v.as_bool().ok_or("\"on\" must be true or false.")?,
                             "accent" | "bg" | "panel" | "ink" => {
-                                let colour = hex_colour(v).ok_or("Colours must look like #ff78f7.")?;
+                                let colour = hex_colour(v).ok_or("Colors must look like #ff78f7.")?;
                                 match k.as_str() { "accent" => own.accent = colour, "bg" => own.bg = colour, "panel" => own.panel = colour, _ => own.ink = colour }
                             }
                             "reset" if v == &Value::Bool(true) => own = Colours { on: own.on, ..Colours::default() },
-                            _ => return Err(format!("\"{k}\" is not one of the colours.")),
+                            _ => return Err(format!("\"{k}\" is not one of the colors.")),
                         }
                     }
                     // switching them off is always allowed; anything else is a supporter perk
                     let only_off = !own.on && own == Colours { on: false, ..next.colours.clone() };
                     if !only_off && !self.paid() {
-                        return Err("Your own colours are a supporter perk. Add a Supporter licence in Settings to use them.".into());
+                        return Err("Your own colors are a supporter perk. Add a Supporter licence in Settings to use them.".into());
                     }
                     next.colours = own;
                 }
@@ -787,7 +787,8 @@ impl Desk {
             let modules: Vec<Value> = MODULES.iter().map(|m| {
                 let on = states.iter().any(|s| s.module == m.id && s.enabled);
                 // the commands it brings (the Commands tab), as Good Boy 3's dashboard lists them
-                let commands: Vec<Value> = gb_core::bot::commands().filter(|c| c.module == m.id).map(|c| json!({ "name": c.name, "about": c.about, "subs": c.subs.iter().map(|x| x.name).collect::<Vec<_>>() })).collect();
+                // named the way they are typed in Discord (`/mod ban`); ones another command replaced are left out
+                let commands: Vec<Value> = gb_core::bot::commands().filter(|c| c.module == m.id && !gb_core::folds::hidden(c.name, None)).map(|c| json!({ "name": c.name, "path": gb_core::folds::path(c.name), "about": c.about, "subs": c.subs.iter().filter(|x| !gb_core::folds::hidden(c.name, Some(x.name))).map(|x| x.name.replace(' ', if gb_core::folds::group_of(c.name).is_some() { "-" } else { " " })).collect::<Vec<_>>() })).collect();
                 // Good Boy 3's "Needs setup": a module that is on without the setting it can't work without
                 let essential: &[&str] = match m.id { "moderation" | "support" => &["logChannel"], _ => &[] };
                 let needs_setup = on && essential.iter().any(|k| bot.settings.text(&g.id, m.id, k).is_none());
@@ -1815,7 +1816,7 @@ mod tests {
         let list = cat["commands"].as_array().unwrap();
         assert!(list.len() > 90);
         let ban = list.iter().find(|c| c["name"] == "ban").unwrap();
-        assert_eq!((ban["discord"].as_str(), ban["module_name"].as_str()), (Some("/mod → ban"), Some("Moderation")));
+        assert_eq!((ban["discord"].as_str(), ban["module_name"].as_str()), (Some("/mod ban"), Some("Moderation")));
         assert!(ban["fields"].as_array().unwrap().iter().any(|f| f["kind"] == "member" && f["required"] == true));
         let rank = list.iter().find(|c| c["name"] == "rank").unwrap();
         assert_eq!(rank["discord"], "/rank");

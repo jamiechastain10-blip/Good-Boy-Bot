@@ -323,7 +323,7 @@ mod whats_new_tests {
         for (v, body) in &all { assert!(!body.trim().is_empty(), "{v} has no notes"); }
         assert!(all.iter().all(|(v, _)| v.chars().next().unwrap().is_ascii_digit()), "only versions are sections");
         let four = &all.iter().find(|(v, _)| v == "4.0.0").unwrap().1;
-        assert!(four.contains("### Colour pickers"));
+        assert!(four.contains("### Color pickers"));
         assert!(!four.contains("<!--"));
     }
 }

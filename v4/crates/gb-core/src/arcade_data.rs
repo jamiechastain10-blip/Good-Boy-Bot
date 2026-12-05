@@ -4,7 +4,7 @@ pub const TRIVIA: &[(&str, &str, &[[&str; 5]])] = &[
     ("general", "General", &[
         ["How many days are in a leap year?", "366", "365", "364", "360"],
         ["How many sides does a hexagon have?", "6", "5", "7", "8"],
-        ["What colour do you get by mixing blue and yellow?", "Green", "Purple", "Orange", "Brown"],
+        ["What color do you get by mixing blue and yellow?", "Green", "Purple", "Orange", "Brown"],
         ["How many minutes are in a day?", "1,440", "1,240", "1,600", "960"],
         ["Which month has the fewest days?", "February", "April", "June", "November"],
         ["How many strings does a standard guitar have?", "6", "4", "5", "8"],
@@ -54,7 +54,7 @@ pub const TRIVIA: &[(&str, &str, &[[&str; 5]])] = &[
     ]),
     ("games", "Games", &[
         ["In Minecraft, what do you need to make a Nether portal?", "Obsidian", "Bedrock", "Glass", "Netherrack"],
-        ["What colour is the ghost Blinky in Pac-Man?", "Red", "Pink", "Blue", "Orange"],
+        ["What color is the ghost Blinky in Pac-Man?", "Red", "Pink", "Blue", "Orange"],
         ["In Minecraft, what explodes with a hiss?", "Creeper", "Zombie", "Skeleton", "Enderman"],
         ["What is the best-selling video game of all time?", "Minecraft", "Tetris", "GTA V", "Wii Sports"],
         ["In Tetris, how many blocks make up each piece?", "4", "3", "5", "6"],
@@ -63,7 +63,7 @@ pub const TRIVIA: &[(&str, &str, &[[&str; 5]])] = &[
         ["What is the name of the princess Mario often rescues?", "Peach", "Daisy", "Zelda", "Rosalina"],
         ["In The Legend of Zelda, what is the hero usually called?", "Link", "Zelda", "Ganon", "Epona"],
         ["Which game has a battle bus?", "Fortnite", "Apex Legends", "PUBG", "Overwatch"],
-        ["What is Sonic the Hedgehog's colour?", "Blue", "Red", "Green", "Yellow"],
+        ["What is Sonic the Hedgehog's color?", "Blue", "Red", "Green", "Yellow"],
         ["In Minecraft, which mob drops ender pearls?", "Enderman", "Blaze", "Ghast", "Creeper"],
         ["Roblox players call the in-game money what?", "Robux", "Bloxbucks", "Coins", "V-Bucks"],
     ]),

@@ -18,7 +18,11 @@
   async function viaWeb(name, args) {
     let r;
     try { r = await fetch('/api/' + name, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-gb': '1' }, body: JSON.stringify(args || {}) }); }
-    catch { throw new Error('Good Boy cannot be reached. Check your connection.'); }
+    catch {
+      // tell apart "this phone is offline" and "the bot's computer did not answer" (asleep, or its public link is down)
+      throw new Error(navigator.onLine === false ? 'Your phone is offline. Connect to the internet and try again.'
+        : "The computer running Good Boy did not answer. It may be asleep or off, or its public link (such as Tailscale Funnel) has stopped. The bot can be online in Discord while this link is down.");
+    }
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { const e = new Error('Sign in with Discord first.'); e.signin = true; throw e; }
     if (!r.ok) throw new Error(j.error || 'Something went wrong.');
