@@ -36,7 +36,11 @@ pub const HIDDEN: &[(&str, Option<&str>)] = &[
     ("appeal", None), // the Appeal button on the warning a member gets by DM
     ("about", None), // /whatsnew says the version
     ("rep", Some("view")), // same as /community rep check
+    ("ticket", Some("type list")), ("ticket", Some("type remove")), // /staff ticket buttons lists them and has Delete
 ];
+/// Everyday commands that stay on their own, one word away. Every other command must be in a group above (or hidden):
+/// a test fails when a new command is added without a home, so new commands always land next to the ones they go with.
+pub const ALONE: &[&str] = &["rank", "leaderboard", "daily", "balance", "music", "remind", "poll", "suggest", "help", "whatsnew"];
 pub fn hidden(command: &str, part: Option<&str>) -> bool {
     HIDDEN.iter().any(|(c, p)| *c == command && (p.is_none() || *p == part))
 }
@@ -246,6 +250,14 @@ mod tests {
         // nonsense is refused
         assert!(unfold("mod", "balance").is_none() && unfold("money", "nonsense").is_none() && unfold("server", "backup nonsense").is_none() && unfold("server", "backup").is_none());
         assert!(picked("gmenu:mod", "balance").is_none() && picked("rolemenu:x", "ban").is_none() && picked("gmenu:nogroup", "ban").is_none());
+    }
+    #[test]
+    fn every_new_command_is_put_with_the_commands_it_goes_with() {
+        for real in commands() {
+            let home = group_of(real.name).is_some() || ALONE.contains(&real.name) || hidden(real.name, None);
+            assert!(home, "/{} has no group: add it to the group it belongs with in folds::GROUPS (or to ALONE if it is an everyday command)", real.name);
+        }
+        for a in ALONE { assert!(commands().any(|c| c.name == *a) && group_of(a).is_none(), "{a} in ALONE"); }
     }
     #[test]
     fn only_optional_boxes_show_in_the_command_bar() {

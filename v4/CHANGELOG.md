@@ -11,7 +11,7 @@ the dashboard works on phones without any setup now 📱 open it from the Good B
 
 ## 4.1.5
 <!-- members -->
-commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server
+commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server. tickets now start from one **Make a ticket** button with a menu, and if you get banned you can appeal right from the DM
 <!-- /members -->
 
 **Commands are one pick away.** Groups are now real Discord commands with their parts listed under them: `/mod ban`, `/money pay`, `/games slots`, `/me birthday`, `/staff ticket close`, `/server features`. Typing any word in Discord's command bar (such as "ban" or "birthday") finds the part inside its group. Before, a group opened a dropdown, then the command opened a form, so most things took three steps. Old dropdowns already posted in channels still work.
@@ -21,6 +21,12 @@ commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/game
 **Groups that make sense.** Everyday commands stand on their own (`/rank`, `/leaderboard`, `/daily`, `/balance`, `/music`, `/remind`, `/poll`, `/suggest`, `/help`, `/whatsnew`). The rest sit in `/money` (wallet and bank), `/games`, `/me` (profile, birthday, time zone, pings, Eclipse ID), `/social`, `/community`, `/voice`, and for staff `/mod` (dealing with members), `/staff` (giveaways, tickets, announcements, custom commands, backups), `/roles` and `/server` (setup and settings). Every setting can still be changed in Discord as well as on the dashboard.
 
 **Fewer repeats.** `/server features` lists every feature and turns one on or off (it replaces `/modules` and `/module`). The coin, streak and fishing boards are in `/leaderboard`. `/community stats server` replaces `/serverstats`. Reporting is right-click a message, Apps, Report message. A warning, timeout or kick sent by DM now has an **Appeal** button, so members no longer need `/appeal`.
+
+**Appeal a ban too.** The **Appeal** button now comes with a ban DM as well. If staff take the member back, Good Boy unbans them and tells them they can join again with an invite.
+
+**One "Make a ticket" button.** The ticket panel now has a single **Make a ticket** button. Pressing it shows a private menu of the kinds of ticket, and picking one opens its short form. Reports still let you search the member list, or type a name or user ID for someone who left the server, and now ask for a reason from a dropdown. Servers that liked a button for each kind can switch back.
+
+**Each server picks its own tickets.** `/staff ticket buttons` lets staff turn kinds of ticket off, rename them, change their emoji and color, put them in any order, write their own questions, add their own, set their own report reasons, and choose which buttons show inside tickets (Claim, Priority, Transcript). Panels already posted update by themselves. `/staff ticket type add` stays for application tickets.
 
 **A friendlier `/help`.** It shows only what is turned on in your server, staff tools only to staff, and a menu that opens any section with what each command does.
 

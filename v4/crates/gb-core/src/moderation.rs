@@ -329,9 +329,10 @@ impl Mod<'_> {
             let dm = self.settings.bool(self.guild, MODULE, "dmOnAction");
             let text = format!("**{}**: {told}", short(self.guild_name, 60));
             if dm {
-                // a warning, timeout or kick can be appealed straight from the DM (this is what /appeal did)
+                // a warning, timeout, kick or ban can be appealed straight from the DM (this is what /appeal did); the DM
+                // goes out before the ban, while the member still shares the server with the bot
                 let mut card = Card::new(Area::Moderation).line(text.clone());
-                if matches!(kind, "warn" | "timeout" | "kick") {
+                if matches!(kind, "warn" | "timeout" | "kick" | "ban") {
                     if let Some(id) = case["id"].as_i64() { card = card.button_with(format!("{APPEAL_DM}{}:{id}", self.guild), "Appeal", ButtonStyle::Plain, Some("📨".into())); }
                 }
                 out.push(Action::Dm { user: user.id.clone(), card, or_in: None });

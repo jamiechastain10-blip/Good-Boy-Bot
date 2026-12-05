@@ -276,14 +276,23 @@ fn tickets_work_the_way_good_boy_3_does() {
     assert_eq!((id.as_str(), title.as_str(), fields[1].value.as_deref()), ("ticket:panelform", "Ticket panel", Some("Need help?")));
     let out = fill(&admin, CH, "ticket:panelform", &[("channel", CH), ("title", "Need help?"), ("description", "Press a button.")], vec![], NOW);
     assert!(say(&out).contains("Panel posted in"));
-    let Action::Send { card, .. } = &out[1] else { panic!() };
-    assert_eq!(card.buttons.len(), 8);
-    assert!(card.buttons[0].label.starts_with("Scam") && card.buttons[0].emoji.as_deref() == Some("🚨"));
+    let Action::Post { card, note, .. } = &out[1] else { panic!("{out:?}") };
+    assert_eq!(note, &format!("ticket-panel:{CH}"));
+    // one "Make a ticket" button; pressing it gives a private menu of the 8 kinds, and picking one opens its form
+    assert_eq!(card.buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), vec!["ticket:pick"]);
+    assert!(say(&out).contains("Scam") && say(&out).contains("Report"));
+    let menu = press(&kai, CH, "ticket:pick", NOW);
+    let Action::Reply { card } = &menu[0] else { panic!("{menu:?}") };
+    let sel = card.select.as_ref().unwrap();
+    assert_eq!((sel.id.as_str(), sel.options.len()), ("ticket:choose", 8));
+    assert!(sel.options[0].0.starts_with("Scam") && sel.options[0].2.as_deref() == Some("🚨"));
+    let chose = bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: "ticket:choose".into(), values: vec!["report".into()], at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(matches!(&chose[0], Action::Form { id, .. } if id == "ticket:form:report"), "{chose:?}");
 
     // a report: v3's popup with the member picker, the "not in the server" box and the file uploads
     let out = press(&kai, CH, "ticket:open:report", NOW);
     let Action::Form { id, fields, .. } = &out[0] else { panic!("{out:?}") };
-    assert_eq!(fields.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), vec!["who", "outside", "details", "evidence", "files"]);
+    assert_eq!(fields.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), vec!["who", "outside", "reason", "details", "files"]);
     // nobody named: v3's wording
     assert!(say(&fill(&kai, CH, id, &[("details", "spam")], vec![], NOW)).contains("Tell us who it is about"));
     let ev = FormEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: id.clone(), values: [("who", rowan.id.as_str()), ("details", "Rowan posted a scam link in #general"), ("evidence", "https://discord.com/channels/1/2/3")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), members: vec![rowan.clone()],
@@ -3434,4 +3443,68 @@ fn the_home_numbers_keep_two_weeks_hour_by_hour_and_survive_a_restart() {
     assert_eq!(bot.history(G, NOW)["messages"].as_array().unwrap().last().unwrap().as_i64(), Some(3), "saved at most every five minutes");
     bot.pulse.save(&bot.db, &bot.directory, NOW + 6 * 60_000);
     assert_eq!(bot.history(G, NOW + 6 * 60_000)["messages"].as_array().unwrap().last().unwrap().as_i64(), Some(4));
+}
+
+#[test]
+fn each_server_changes_its_own_ticket_buttons_from_discord() {
+    use gb_core::{ButtonEvent, FormEvent};
+    let (_tmp, bot) = bot();
+    let (admin, kai) = (member("900000000000000009", "Ada", ADMINISTRATOR), member("900000000000000001", "Kai", 0));
+    let press = |who: &Member, id: &str, values: Vec<String>| bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), values, at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let fill = |id: &str, values: &[(&str, &str)]| bot.on_form(&FormEvent { guild: G.into(), place: Place::channel(CH), member: admin.clone(), id: id.into(), values: values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let card_of = |out: &[Action]| match &out[0] { Action::Reply { card } | Action::Update { card } => card.clone(), a => panic!("{a:?}") };
+    let menu_ids = || { let out = press(&kai, "ticket:pick", vec![]); card_of(&out).select.unwrap().options.iter().map(|o| o.1.clone()).collect::<Vec<_>>() };
+
+    // a member can't open the editor
+    assert!(text(&press(&kai, "ticket:btoggle:partner", vec![])[0]).contains("permission"));
+    // the editor lists every button
+    let out = run(&bot, cmd(&admin, "ticket", Some("buttons"), None, &[], NOW));
+    let ed = card_of(&out);
+    assert!(ed.to_discord().unwrap().to_string().contains("Ticket buttons") && ed.select.as_ref().unwrap().options.len() == 8);
+
+    // post a panel, and the bot remembers it so changes redraw it
+    let out = fill("ticket:panelform", &[("channel", CH), ("title", "Help"), ("description", "Pick one.")]);
+    assert!(out.iter().any(|a| matches!(a, Action::Post { .. })));
+    bot.on_posted(G, &format!("ticket-panel:{CH}"), "830000000000000001");
+
+    // switch off partner and bot: they leave the menu, and the panel is redrawn
+    let out = press(&admin, "ticket:btoggle:partner", vec![]);
+    assert!(out.iter().any(|a| matches!(a, Action::Edit { message, .. } if message == "830000000000000001")), "{out:?}");
+    press(&admin, "ticket:btoggle:bot", vec![]);
+    assert!(!menu_ids().contains(&"partner".to_string()) && menu_ids().len() == 6);
+    assert!(text(&press(&kai, "ticket:open:partner", vec![])[0]).contains("not available"));
+    // move report to the top
+    for _ in 0..5 { press(&admin, "ticket:bup:report", vec![]); }
+    assert_eq!(menu_ids()[0], "report");
+    // rename and recolor "other", with questions of the server's own
+    let out = press(&admin, "ticket:bedit:other", vec![]);
+    assert!(matches!(&out[0], Action::Form { id, fields, .. } if id == "ticket:bform:other" && fields.len() == 4));
+    fill("ticket:bform:other", &[("label", "Ask a question"), ("emoji", "❓"), ("style", "green"), ("questions", "What's your question?\nWhere did you see it?")]);
+    let out = press(&kai, "ticket:pick", vec![]);
+    assert!(card_of(&out).select.unwrap().options.iter().any(|o| o.0 == "Ask a question" && o.2.as_deref() == Some("❓")));
+    let out = press(&kai, "ticket:choose", vec!["other".into()]);
+    let Action::Form { title, fields, .. } = &out[0] else { panic!("{out:?}") };
+    assert_eq!((title.as_str(), fields.iter().map(|f| f.label.as_str()).collect::<Vec<_>>()), ("Ask a question", vec!["What's your question?", "Where did you see it?", "Screenshots or files (optional)"]));
+    // the server's own report reasons show as a dropdown in the report form
+    fill("ticket:breasonsform", &[("reasons", "Spam\nAd in DMs\nStealing art")]);
+    let out = press(&kai, "ticket:choose", vec!["report".into()]);
+    let Action::Form { fields, .. } = &out[0] else { panic!() };
+    let reason = fields.iter().find(|f| f.id == "reason").unwrap();
+    assert!(matches!(&reason.kind, gb_core::FieldKind::Select(o) if o.len() == 3 && o[2].0 == "Stealing art"), "{:?}", reason.kind);
+    assert!(matches!(fields[0].kind, gb_core::FieldKind::User { .. }) && fields[1].id == "outside");
+    // a button of the server's own
+    fill("ticket:bform:", &[("label", "Event help"), ("emoji", "🎉"), ("style", "blue"), ("questions", "Which event?")]);
+    assert!(menu_ids().contains(&"event-help".to_string()));
+    // or a button for each kind on the panel instead of the menu
+    let out = press(&admin, "ticket:bstyle", vec![]);
+    let Some(Action::Edit { card, .. }) = out.iter().find(|a| matches!(a, Action::Edit { .. })) else { panic!("{out:?}") };
+    assert!(card.buttons.iter().any(|b| b.id == "ticket:open:event-help") && !card.buttons.iter().any(|b| b.id == "ticket:open:partner"));
+    // switch Claim off inside tickets
+    press(&admin, "ticket:bstafft:claim", vec![]);
+    assert!(bot.settings.list(G, "support", "hiddenStaffButtons").contains(&"claim".to_string()));
+    // reset puts the built-in ones back (the server's own stays)
+    press(&admin, "ticket:breset2", vec![]);
+    press(&admin, "ticket:bstyle", vec![]);
+    let ids = menu_ids();
+    assert!(ids.len() == 9 && ids[0] == "scam" && ids.contains(&"event-help".to_string()));
 }
