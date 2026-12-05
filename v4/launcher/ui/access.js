@@ -5,7 +5,7 @@
 (function () {
   const WHAT = {
     sign_in: 'Signed in', support_sign_in: 'Support visit started', access_add: 'Let someone in', access_remove: 'Removed someone',
-    access_support_set: 'Changed support access', bot_start: 'Started the bot', bot_stop: 'Stopped the bot', bot_restart: 'Restarted the bot',
+    access_support_set: 'Changed support access', access_discord_owner_set: 'Changed Discord owner sign-in', owner_sign_in: 'Owner signed in from their account', bot_start: 'Started the bot', bot_stop: 'Stopped the bot', bot_restart: 'Restarted the bot',
     announce_restart: 'Announced a restart', update_check: 'Checked for updates', health: 'Ran the check-up', support_view: 'Opened the support page',
     module_set: 'Turned a module on or off', setting_set: 'Changed a setting', staff_action: 'Moderation action', ticket_action: 'Ticket action',
     treasury_give: 'Gave money from the treasury', treasury_add: 'Added to the treasury', economy_reset: 'Reset the economy', inactive_kick: 'Kicked inactive members',
@@ -60,8 +60,13 @@
           h('li', {}, 'Every visit and everything they do is in the access log below.')),
         h('div', { class: 'btns' }, h('span', { class: 'small' }, v.support_on ? 'Support access is on.' : 'Support access is off. We can still start and stop the server itself, but cannot look inside the bot.'),
           h('button', { class: v.support_on ? 'btn quiet' : 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await call('access_support_set', { on: !v.support_on }); toast(v.support_on ? 'Support access is off.' : 'Support access is on.'); load(); }) }, v.support_on ? 'Turn it off' : 'Turn it on'))) : null;
+      // how the owner signs in on a hosted bot
+      const signin = v.hosted ? h('div', { class: 'card' }, h('h2', {}, 'How you sign in as the owner'),
+        h('p', { class: 'muted' }, 'Open your dashboard from your Basic Ghost Labs account (basicghostlabs.com, My account). We email you a sign-in link, so someone who gets into your Discord account cannot take over your bot.'),
+        h('div', { class: 'btns' }, h('span', { class: 'small' }, v.discord_owner ? 'Your Discord account also signs you in as the owner.' : 'Only your Basic Ghost Labs account signs you in as the owner. Signing in with Discord gives only the servers you manage.'),
+          h('button', { class: v.discord_owner ? 'btn' : 'btn quiet', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await call('access_discord_owner_set', { on: !v.discord_owner }); toast(v.discord_owner ? 'Discord no longer signs you in as the owner.' : 'Your Discord account signs you in as the owner too.'); load(); }) }, v.discord_owner ? 'Turn Discord sign-in off' : 'Also allow Discord'))) : null;
       const log = h('div', { class: 'card' }, h('h2', {}, 'Access log'), h('p', { class: 'muted small' }, 'Sign-ins and every change made on the web dashboard, newest first. It records what kind of thing was done, never what was typed.'), logList(h, v.log, names));
-      box.replaceChildren(...[people, support, log].filter(Boolean));
+      box.replaceChildren(...[signin, people, support, log].filter(Boolean));
     }
     load();
     return [h('div', { class: 'head' }, h('h1', {}, 'Access'), h('p', { class: 'muted' }, 'Who else can use this dashboard, and what they did.')), box];

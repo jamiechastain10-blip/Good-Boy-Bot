@@ -97,7 +97,9 @@ impl Web {
         let now = now_ms();
         all.retain(|_, s| s.expires > now);
         // a support visit keeps the end it was given (an hour); everyone else gets 30 days
-        let expires = if who.support() { who.expires.min(now + crate::access::SUPPORT_VISIT_MS) } else { now + SESSION_DAYS * 86_400_000 };
+        let expires = if who.support() { who.expires.min(now + crate::access::SUPPORT_VISIT_MS) }
+            else if who.role == "owner-email" { who.expires.min(now + crate::access::OWNER_VISIT_MS) }
+            else { now + SESSION_DAYS * 86_400_000 };
         all.insert(digest(&token), Session { expires, ..who });
         self.save(&all);
         token
@@ -109,7 +111,7 @@ impl Web {
         let key = digest(token);
         let s = all.get(&key)?.clone();
         if s.expires <= now_ms() || (s.support() && !self.access.support_on()) { all.remove(&key); self.save(&all); return None; }
-        if s.support() { return Some(s); }
+        if s.support() || s.role == "owner-email" { return Some(s); }
         // a session that is used stays good: it runs out 30 days after the last time
         let fresh = now_ms() + SESSION_DAYS * 86_400_000;
         if fresh - s.expires > 86_400_000 { if let Some(m) = all.get_mut(&key) { m.expires = fresh; } self.save(&all); }
@@ -143,7 +145,7 @@ const OWNER_ONLY: &[&str] = &["bot_start", "bot_stop", "bot_restart", "announce_
 /// Nothing that belongs to a server (every server-specific request is refused for them anyway, as they manage none).
 const SUPPORT_CALLS: &[&str] = &["overview", "support_view", "health", "update_status", "update_check", "whatsnew", "bot_start", "bot_stop", "bot_restart", "announce_restart"];
 /// The Access page: only the owner.
-const ACCESS_CALLS: &[&str] = &["access_view", "access_add", "access_remove", "access_support_set"];
+const ACCESS_CALLS: &[&str] = &["access_view", "access_add", "access_remove", "access_support_set", "access_discord_owner_set"];
 /// Requests that only look, which are not written in the access log (the screens ask for some of them every few seconds).
 const LOOKS: &[&str] = &["overview", "servers", "pulse", "activity", "update_status", "whatsnew", "health", "settings", "dashboard", "cases", "tickets", "ticket_view", "ticket_transcript", "economy", "members_lookup", "members_search", "leavers", "inactive_view", "commands_view", "commands_guide", "directory", "images_view", "critters_view", "panel", "permissions", "role_menus", "shop", "boards", "panel_preview", "greeting_preview", "setup_view", "eclipse_view", "gallery_view", "access_view", "support_view", "music_api"];
 /// All that ticket staff (who do not manage the server) may ask for: the tickets, and what the page needs to start.
@@ -194,6 +196,7 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             "people": web.access.people(),
             "hosted": web.access.hosted.is_some(),
             "support_on": web.access.support_on(),
+            "discord_owner": web.access.discord_may_own(),
             "log": web.access.log(int(a, "most").unwrap_or(200).clamp(1, 1000) as usize),
         })),
         "access_add" => {
@@ -216,6 +219,14 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             if on && web.access.hosted.is_none() { return Err("This bot is not hosted by Basic Ghost Labs.".into()); }
             web.access.set_support(on)?;
             if !on { web.sign_out_all(Session::support); }
+            ok(json!(on))
+        }
+        "access_discord_owner_set" => {
+            let on = flag(a, "on").unwrap_or(false);
+            if web.access.hosted.is_none() { return Err("On a bot you run yourself, your Discord account is always how you sign in.".into()); }
+            web.access.set_discord_owner(on)?;
+            // owners who came in through Discord lose the owner's dashboard at once
+            if !on { web.sign_out_all(|s| s.owner && s.role != "owner-email"); }
             ok(json!(on))
         }
         "support_view" => ok(json!({
@@ -318,7 +329,7 @@ async fn api(State(web): State<Shared>, Path(name): Path<String>, headers: Heade
     let looks = LOOKS.contains(&name.as_str()) && !(name == "music_api" && args["kind"] == "action");
     if !looks || (who.support() && !["overview", "update_status", "support_view"].contains(&name.as_str())) {
         let what = if name.len() <= 40 && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') { name.as_str() } else { "unknown" };
-        let detail = match what { "access_add" | "access_remove" => args["user"].as_str().unwrap_or("").to_string(), "access_support_set" => format!("{}", args["on"].as_bool().unwrap_or(false)), _ => String::new() };
+        let detail = match what { "access_add" | "access_remove" => args["user"].as_str().unwrap_or("").to_string(), "access_support_set" | "access_discord_owner_set" => format!("{}", args["on"].as_bool().unwrap_or(false)), _ => String::new() };
         web.access.note(&who.user, &who.name, who.role_name(), what, args.get("guild").and_then(Value::as_str), done.is_ok(), &detail);
     }
     match done {
@@ -385,6 +396,36 @@ async fn maintain(State(web): State<Shared>, Query(q): Query<PassQuery>) -> Resp
     }
 }
 
+/// The owner of a hosted bot, sent here from their Basic Ghost Labs account. The pass rides after the # so it never
+/// reaches a server log; this page hands it over with a POST and goes on to the dashboard.
+async fn owner_page() -> Response {
+    let html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Signing you in</title><meta name=\"referrer\" content=\"no-referrer\"></head><body><p id=\"m\">Signing you in as the owner...</p><script src=\"/auth/owner.js\"></script></body></html>";
+    secure(([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], html).into_response())
+}
+async fn owner_js() -> Response {
+    let js = "(function(){var m=document.getElementById('m');var h=location.hash.match(/pass=([^&]+)/);history.replaceState(null,'',location.pathname);if(!h){m.textContent='Open your dashboard from your Basic Ghost Labs account (My account).';return}fetch('/auth/owner',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({pass:decodeURIComponent(h[1])})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.replace('/');else m.textContent=j.error+' Go back to My account and press Open your dashboard again.'}).catch(function(){m.textContent='That did not work. Go back to My account and try again.'})})();";
+    secure(([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], js).into_response())
+}
+#[derive(Deserialize)]
+struct OwnerIn { pass: Option<String> }
+async fn owner_in(State(web): State<Shared>, Json(b): Json<OwnerIn>) -> Response {
+    let Some(pass) = b.pass.filter(|p| p.len() < 4096) else { return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": "That sign-in is not complete." }))).into_response() };
+    match web.access.check_owner_pass(&pass, now_ms()) {
+        Ok(v) => {
+            web.access.note(&v.email, &v.email, "owner", "owner_sign_in", None, true, "");
+            let value = web.sign_in(Session { user: format!("account:{}", v.email), name: v.email.clone(), owner: true, guilds: web.desk.guild_ids(), staff: Vec::new(), expires: v.until, role: "owner-email".into() });
+            let mut r = Json(json!({ "ok": true })).into_response();
+            r.headers_mut().insert(header::SET_COOKIE, cookie(&value, crate::access::OWNER_VISIT_MS / 1000, &web.address).parse().unwrap_or(HeaderValue::from_static("")));
+            r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            secure(r)
+        }
+        Err(e) => {
+            web.access.note("unknown", "unknown", "owner", "owner_sign_in", None, false, &e);
+            (StatusCode::FORBIDDEN, Json(json!({ "ok": false, "error": e }))).into_response()
+        }
+    }
+}
+
 fn urlencode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
@@ -441,7 +482,8 @@ impl Web {
     pub fn session_for(&self, user: &Value, guilds: &Value) -> Option<Session> {
         let id = user["id"].as_str()?.to_string();
         let name = user["global_name"].as_str().or_else(|| user["username"].as_str()).unwrap_or("someone").to_string();
-        let owner = self.desk.owner_id().as_deref() == Some(id.as_str()) || self.access.owners.contains(&id);
+        // on a hosted bot the owner comes in from their Basic Ghost Labs account; Discord alone is not enough (access.rs)
+        let owner = (self.desk.owner_id().as_deref() == Some(id.as_str()) || self.access.owners.contains(&id)) && self.access.discord_may_own();
         let ours: Vec<String> = self.desk.guild_ids();
         let mut manages: Vec<String> = guilds.as_array().map(|l| l.iter().filter(|g| g["owner"] == true || g["permissions"].as_str().and_then(|p| p.parse::<u64>().ok()).is_some_and(|p| p & (MANAGE_GUILD | ADMINISTRATOR) != 0)).filter_map(|g| g["id"].as_str().map(str::to_string)).filter(|g| ours.contains(g)).collect()).unwrap_or_default();
         // someone the owner let in gets the servers they were given (or every one), on top of the ones they manage
@@ -529,7 +571,7 @@ async fn file(uri: axum::http::Uri) -> Response {
 /// The web app's routes.
 pub fn router(web: Shared) -> Router {
     let mut r = Router::new().route("/", get(page)).route("/index.html", get(page))
-        .route("/api/:name", post(api).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))).route("/auth/me", get(me)).route("/auth/login", get(login)).route("/auth/callback", get(callback)).route("/auth/logout", post(logout)).route("/auth/maintain", get(maintain));
+        .route("/api/:name", post(api).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))).route("/auth/me", get(me)).route("/auth/login", get(login)).route("/auth/callback", get(callback)).route("/auth/logout", post(logout)).route("/auth/maintain", get(maintain)).route("/auth/owner", get(owner_page).post(owner_in)).route("/auth/owner.js", get(owner_js));
     for (p, _, _) in FILES { r = r.route(p, get(file)); }
     r.with_state(web)
 }
@@ -736,6 +778,39 @@ mod tests {
         let plain = web(tmp);
         let access = crate::access::tests::hosted(&plain.desk.folders.data, &crate::access::tests::key());
         Web::with_access(plain.desk.clone(), "https://dash.example.com", access)
+    }
+
+    #[tokio::test]
+    async fn the_owner_of_a_hosted_bot_comes_in_from_their_account_and_discord_alone_is_not_enough() {
+        let tmp = tempfile::tempdir().unwrap();
+        let w = hosted_web(tmp.path());
+        let app = router(w.clone());
+        let now = now_ms();
+        // the page that reads the pass after the # never has it in its address
+        let (code, page, headers) = ask(&app, "GET", "/auth/owner", None, None, false).await;
+        assert_eq!(code, StatusCode::OK);
+        assert!(page.as_str().unwrap().contains("/auth/owner.js") && headers.get(header::CONTENT_SECURITY_POLICY).is_some());
+        let pass = crate::access::tests::owner_pass(&crate::access::tests::key(), "sub_abc123", now + 60_000, "own-web-1");
+        let (code, v, headers) = ask(&app, "POST", "/auth/owner", None, Some(json!({ "pass": pass })), false).await;
+        assert_eq!((code, v["ok"].as_bool()), (StatusCode::OK, Some(true)), "{v}");
+        let set = headers.get(header::SET_COOKIE).unwrap().to_str().unwrap().to_string();
+        assert!(set.contains("Max-Age=604800") && set.contains("HttpOnly") && set.contains("Secure"), "{set}");
+        let c = set.split(';').next().unwrap().trim_start_matches(&format!("{COOKIE}=")).to_string();
+        let (code, me, _) = ask(&app, "GET", "/auth/me", Some(&c), None, false).await;
+        assert_eq!((code, me["owner"].as_bool()), (StatusCode::OK, Some(true)));
+        let (code, v, _) = ask(&app, "POST", "/api/access_view", Some(&c), None, true).await;
+        assert_eq!((code, v["result"]["discord_owner"].as_bool()), (StatusCode::OK, Some(false)), "Discord is not an owner sign-in on a hosted bot by default");
+        assert!(v["result"]["log"].as_array().unwrap().iter().any(|l| l["what"] == "owner_sign_in" && l["ok"] == true));
+        // used once only, and a support pass never opens the owner's door
+        assert_eq!(ask(&app, "POST", "/auth/owner", None, Some(json!({ "pass": pass })), false).await.0, StatusCode::FORBIDDEN);
+        let support = crate::access::tests::pass(&crate::access::tests::key(), "sub_abc123", now + 60_000, "visit-x");
+        assert_eq!(ask(&app, "POST", "/auth/owner", None, Some(json!({ "pass": support })), false).await.0, StatusCode::FORBIDDEN);
+        // a Discord owner session is not the owner here until the owner allows it
+        let discord = Session { user: "42".into(), name: "Basic".into(), owner: false, guilds: Vec::new(), staff: Vec::new(), expires: 0, role: String::new() };
+        assert!(!w.access.discord_may_own() && !discord.owner);
+        let (code, _, _) = ask(&app, "POST", "/api/access_discord_owner_set", Some(&c), Some(json!({ "on": true })), true).await;
+        assert_eq!(code, StatusCode::OK);
+        assert!(w.access.discord_may_own());
     }
 
     #[tokio::test]

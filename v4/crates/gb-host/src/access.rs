@@ -9,6 +9,10 @@
 //!   see the bot's health and start, stop, restart or check for updates, and nothing about the servers, members,
 //!   messages, tickets or settings. Tokens and secrets are never given out over the web to anyone. The owner can turn
 //!   support off.
+//! - The owner of a hosted bot: signs in from their Basic Ghost Labs account (My account, Open your dashboard), which
+//!   sends them here with an owner pass made for this bot (one use, a few minutes to open; the visit lasts 7 days).
+//!   On a hosted bot, Discord alone never makes anyone the owner, so someone who gets into the owner's Discord account
+//!   can't take the bot over. The owner can allow Discord owner sign-in again on the Access page.
 //! - The access log: sign-ins and every change made over the web, with who did it. It never holds what was typed (a
 //!   message, a reason or a setting's value), only what kind of thing was done and in which server.
 //!
@@ -25,6 +29,8 @@ use std::sync::Mutex;
 /// How long a support pass may wait before it is opened, and how long the visit then lasts.
 pub const PASS_OPEN_MS: i64 = 15 * 60_000;
 pub const SUPPORT_VISIT_MS: i64 = 60 * 60_000;
+/// How long an owner stays signed in after coming in with an owner pass from their Basic Ghost Labs account.
+pub const OWNER_VISIT_MS: i64 = 7 * 86_400_000;
 const LOG_MAX_BYTES: u64 = 1024 * 1024;
 const MOST_PEOPLE: usize = 100;
 
@@ -50,9 +56,13 @@ struct Kept {
     people: Vec<Person>,
     #[serde(default = "yes")]
     support_on: bool,
+    /// On a hosted bot: whether signing in with the owner's Discord account also makes someone the owner. Off unless the
+    /// owner turns it on; they then come in from their Basic Ghost Labs account instead.
+    #[serde(default)]
+    discord_owner: bool,
 }
 fn yes() -> bool { true }
-impl Default for Kept { fn default() -> Self { Kept { people: Vec::new(), support_on: true } } }
+impl Default for Kept { fn default() -> Self { Kept { people: Vec::new(), support_on: true, discord_owner: false } } }
 
 /// This bot as Basic Ghost Labs hosts it.
 #[derive(Clone, Debug)]
@@ -69,6 +79,10 @@ impl Hosted {
         Some(Hosted { id, key })
     }
 }
+
+/// The owner coming in from their Basic Ghost Labs account, from an owner pass that checked out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnerVisit { pub email: String, pub until: i64 }
 
 /// A support visit, from a pass that checked out.
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +140,15 @@ impl Access {
         self.keep(&k)?;
         Ok(k.people.len() != before)
     }
+    /// Whether a Discord sign-in may make someone the owner here: always on a bot people run themselves; on a hosted bot
+    /// only if the owner allowed it.
+    pub fn discord_may_own(&self) -> bool { self.hosted.is_none() || self.kept().discord_owner }
+    pub fn set_discord_owner(&self, on: bool) -> Result<(), String> {
+        let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let mut k = self.kept();
+        k.discord_owner = on;
+        self.keep(&k)
+    }
     pub fn set_support(&self, on: bool) -> Result<(), String> {
         let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
         let mut k = self.kept();
@@ -133,33 +156,46 @@ impl Access {
         self.keep(&k)
     }
 
-    /// Checks a support pass: `<payload>.<signature>`, both base64url. The payload is JSON
-    /// { kind: "bgl-maintain", sub, staff, name, reason, exp, id }, signed (Ed25519) over "bgl-maintain\n<payload>".
-    pub fn check_pass(&self, pass: &str, now: i64) -> Result<Visit, String> {
+    /// Checks a pass from the Basic Ghost Labs site: `<payload>.<signature>`, both base64url, signed (Ed25519) over
+    /// "<kind>\n<payload>". Returns the payload once it is genuine, for this bot, not too old and not used before.
+    fn check_signed(&self, kind: &str, pass: &str, now: i64) -> Result<Value, String> {
         use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-        let hosted = self.hosted.as_ref().ok_or("This bot is not hosted by Basic Ghost Labs, so support passes do not work here.")?;
-        if !self.support_on() { return Err("The owner of this bot has turned Basic Ghost Labs support access off.".into()); }
+        let hosted = self.hosted.as_ref().ok_or("This bot is not hosted by Basic Ghost Labs, so passes from our site do not work here.")?;
         let (body, sig) = pass.trim().split_once('.').ok_or("That pass is not complete.")?;
         let sig = b64url(sig).and_then(|s| <[u8; 64]>::try_from(s.as_slice()).ok()).ok_or("That pass is not complete.")?;
-        let key = VerifyingKey::from_bytes(&hosted.key).map_err(|_| "This bot's support key is not right.")?;
-        key.verify(format!("bgl-maintain\n{body}").as_bytes(), &Signature::from_bytes(&sig)).map_err(|_| "That pass was not made by Basic Ghost Labs.")?;
+        let key = VerifyingKey::from_bytes(&hosted.key).map_err(|_| "This bot's key for Basic Ghost Labs passes is not right.")?;
+        key.verify(format!("{kind}\n{body}").as_bytes(), &Signature::from_bytes(&sig)).map_err(|_| "That pass was not made by Basic Ghost Labs.")?;
         let p: Value = b64url(body).and_then(|b| serde_json::from_slice(&b).ok()).ok_or("That pass is not complete.")?;
-        if p["kind"] != "bgl-maintain" { return Err("That is not a support pass.".into()); }
+        if p["kind"] != kind { return Err("That pass is not for this.".into()); }
         if p["sub"].as_str() != Some(hosted.id.as_str()) { return Err("That pass is for a different bot.".into()); }
         let exp = p["exp"].as_i64().unwrap_or(0);
         if exp <= now { return Err("That pass has run out. Make a new one.".into()); }
         if exp - now > PASS_OPEN_MS + 60_000 { return Err("That pass lasts too long to be one of ours.".into()); }
         let id = p["id"].as_str().filter(|s| !s.is_empty()).ok_or("That pass is not complete.")?.to_string();
-        {
-            let mut used = self.used.lock().unwrap_or_else(|x| x.into_inner());
-            used.retain(|_, t| *t > now);
-            if used.contains_key(&id) { return Err("That pass was already used. Make a new one.".into()); }
-            used.insert(id, exp);
-        }
-        let text = |k: &str, n: usize| p[k].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(n).collect::<String>();
-        let staff = text("staff", 120);
+        let mut used = self.used.lock().unwrap_or_else(|x| x.into_inner());
+        used.retain(|_, t| *t > now);
+        if used.contains_key(&id) { return Err("That pass was already used. Make a new one.".into()); }
+        used.insert(id, exp);
+        Ok(p)
+    }
+    fn text(p: &Value, k: &str, n: usize) -> String { p[k].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(n).collect() }
+
+    /// Checks a support pass: { kind: "bgl-maintain", sub, staff, name, reason, exp, id }, signed over "bgl-maintain\n<payload>".
+    pub fn check_pass(&self, pass: &str, now: i64) -> Result<Visit, String> {
+        if self.hosted.is_some() && !self.support_on() { return Err("The owner of this bot has turned Basic Ghost Labs support access off.".into()); }
+        let p = self.check_signed("bgl-maintain", pass, now)?;
+        let staff = Self::text(&p, "staff", 120);
         if staff.is_empty() { return Err("That pass does not say who it is for.".into()); }
-        Ok(Visit { name: { let n = text("name", 60); if n.is_empty() { staff.clone() } else { n } }, staff, reason: text("reason", 200), until: now + SUPPORT_VISIT_MS })
+        Ok(Visit { name: { let n = Self::text(&p, "name", 60); if n.is_empty() { staff.clone() } else { n } }, staff, reason: Self::text(&p, "reason", 200), until: now + SUPPORT_VISIT_MS })
+    }
+
+    /// Checks an owner pass from the customer's Basic Ghost Labs account: { kind: "bgl-owner", sub, email, exp, id },
+    /// signed over "bgl-owner\n<payload>". Support turned off does not matter here: it is the owner.
+    pub fn check_owner_pass(&self, pass: &str, now: i64) -> Result<OwnerVisit, String> {
+        let p = self.check_signed("bgl-owner", pass, now)?;
+        let email = Self::text(&p, "email", 200);
+        if !email.contains('@') { return Err("That pass does not say whose account it is from.".into()); }
+        Ok(OwnerVisit { email, until: now + OWNER_VISIT_MS })
     }
 
     // ---- the access log
@@ -197,6 +233,11 @@ pub(crate) mod tests {
         let pk = spki(k);
         Access::open(dir, &move |n| match n { "GOODBOY_HOSTED_ID" => Some("sub_abc123".into()), "GOODBOY_MAINTAIN_KEY" => Some(pk.clone()), "GOODBOY_OWNER_IDS" => Some("123456789012345678, nope".into()), _ => None })
     }
+    pub fn owner_pass(k: &SigningKey, sub: &str, exp: i64, id: &str) -> String {
+        let body = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json!({ "kind": "bgl-owner", "sub": sub, "email": "owner@example.com", "exp": exp, "id": id }).to_string());
+        let sig = k.sign(format!("bgl-owner\n{body}").as_bytes());
+        format!("{body}.{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sig.to_bytes()))
+    }
     pub fn pass(k: &SigningKey, sub: &str, exp: i64, id: &str) -> String {
         let body = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json!({ "kind": "bgl-maintain", "sub": sub, "staff": "sam@basicghostlabs.com", "name": "Sam", "reason": "bot offline", "exp": exp, "id": id }).to_string());
         let sig = k.sign(format!("bgl-maintain\n{body}").as_bytes());
@@ -224,6 +265,30 @@ pub(crate) mod tests {
         a.set_support(false).unwrap();
         assert!(!a.support_on());
         assert!(a.check_pass(&pass(&key(), "sub_abc123", now + 60_000, "p7"), now).unwrap_err().contains("turned"));
+    }
+
+    #[test]
+    fn an_owner_pass_works_once_for_this_bot_and_is_never_a_support_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let k = key();
+        let a = hosted(dir.path(), &k);
+        let now = 1_000_000;
+        let p = owner_pass(&k, "sub_abc123", now + 60_000, "own-1");
+        let v = a.check_owner_pass(&p, now).unwrap();
+        assert_eq!(v.email, "owner@example.com");
+        assert_eq!(v.until, now + OWNER_VISIT_MS);
+        assert!(a.check_owner_pass(&p, now).unwrap_err().contains("already used"));
+        assert!(a.check_owner_pass(&owner_pass(&k, "sub_other", now + 60_000, "own-2"), now).unwrap_err().contains("different bot"));
+        assert!(a.check_owner_pass(&owner_pass(&k, "sub_abc123", now - 1, "own-3"), now).unwrap_err().contains("run out"));
+        assert!(a.check_pass(&owner_pass(&k, "sub_abc123", now + 60_000, "own-4"), now).is_err(), "an owner pass is not a support pass");
+        assert!(a.check_owner_pass(&pass(&k, "sub_abc123", now + 60_000, "visit-9"), now).is_err(), "a support pass is not an owner pass");
+        // support turned off does not lock the owner out
+        a.set_support(false).unwrap();
+        assert!(a.check_owner_pass(&owner_pass(&k, "sub_abc123", now + 60_000, "own-5"), now).is_ok());
+        // on a hosted bot Discord alone does not make anyone the owner, until the owner allows it
+        assert!(!a.discord_may_own());
+        a.set_discord_owner(true).unwrap();
+        assert!(a.discord_may_own());
     }
 
     #[test]
