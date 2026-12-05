@@ -352,7 +352,7 @@ impl Setup<'_> {
         }).map(|c| format!("#{}", name(c))).collect();
         if !quiet.is_empty() { out.push(Finding { id: "quiet", warn: false, title: format!("{} channel{} with no messages for 3 months", quiet.len(), if quiet.len() == 1 { "" } else { "s" }), detail: format!("{}. Archive or delete the ones nobody uses, so the active ones are easier to find.", quiet.iter().take(12).cloned().collect::<Vec<_>>().join(", ") + if quiet.len() > 12 { ", and more" } else { "" }), fix: None }); }
         // too many roles
-        if roles.len() > 40 { out.push(Finding { id: "many-roles", warn: false, title: format!("{} roles", roles.len()), detail: "That is a lot to manage. Roles nobody uses, or that only differ by colour, can be merged.".into(), fix: None }); }
+        if roles.len() > 40 { out.push(Finding { id: "many-roles", warn: false, title: format!("{} roles", roles.len()), detail: "That is a lot to manage. Roles nobody uses, or that only differ by color, can be merged.".into(), fix: None }); }
         // channels the bot could be connected to
         let connect = self.connectable(layout);
         if !connect.is_empty() { out.push(Finding { id: "connect", warn: false, title: format!("{} channel{} the bot is not using yet", connect.len(), if connect.len() == 1 { "" } else { "s" }), detail: connect.iter().map(|(p, _, n)| format!("#{n} looks like the {} channel", match *p { "welcome" => "welcome", "intro" => "introductions", "mod-log" => "moderation log", "server-log" => "server log", "tickets-log" => "ticket log", _ => "suggestions" })).collect::<Vec<_>>().join("; ") + ". Connect them so the bot posts there.", fix: Some("connect") }); }

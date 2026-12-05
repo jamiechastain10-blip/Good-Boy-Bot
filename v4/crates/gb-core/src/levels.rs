@@ -298,8 +298,8 @@ pub fn rank_style(db: &Db, settings: &Settings, guild: &str, member: &str, step:
     if step == "open" {
         let mut fields = vec![
             crate::Field { id: "theme".into(), label: "Theme".into(), kind: crate::FieldKind::Select(CARD_THEMES.iter().map(|(v, l)| (l.to_string(), v.to_string())).collect()), required: true, value: Some(s("theme").unwrap_or_else(|| "dark".into())), ..Default::default() },
-            crate::colours::pick_field("accent", "Main colour", s("accent").as_deref(), Some("Default colour")),
-            crate::colours::pick_field("accent2", "Second colour", s("accent2").as_deref(), Some("Default colour")),
+            crate::colours::pick_field("accent", "Main color", s("accent").as_deref(), Some("Default color")),
+            crate::colours::pick_field("accent2", "Second color", s("accent2").as_deref(), Some("Default color")),
         ];
         if backgrounds {
             fields.push(crate::Field { id: "bgfile".into(), label: "Background picture (optional)".into(), desc: Some("Upload a picture from your phone or computer (PNG, JPG, GIF or WebP, up to 8 MB).".into()), kind: crate::FieldKind::Files { most: 1 }, ..Default::default() });

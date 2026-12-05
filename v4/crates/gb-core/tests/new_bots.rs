@@ -169,14 +169,19 @@ fn a_group_command_opens_a_menu_and_picking_runs_the_real_command() {
     let out = pick("gmenu:mod", "ban");
     assert!(matches!(out.first(), Some(Action::Form { .. })), "{out:?}");
     // picking a command with nothing to fill in just runs it
-    let out = pick("gmenu:money", "daily");
+    let out = pick("gmenu:money", "work");
     assert!(out.iter().any(|a| matches!(a, Action::Reply { .. })), "{out:?}");
     // a command with parts shows its parts, then picking a part runs it
-    let out = pick("gmenu:server", "backup");
+    let out = pick("gmenu:staff", "backup");
     let parts = match &out[..] { [Action::Update { card }] => card.select.clone().expect("a second menu"), other => panic!("{other:?}") };
-    assert_eq!(parts.id, "gmenu:server:backup");
+    assert_eq!(parts.id, "gmenu:staff:backup");
     assert!(parts.options.iter().any(|o| o.1 == "create"));
-    assert!(!pick("gmenu:server:backup", "create").is_empty());
+    assert!(!pick("gmenu:staff:backup", "create").is_empty());
+    // the way Discord sends it now: /mod ban and /staff backup create, straight to the real command
+    let typed = |name: &str, sub: &str| bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: admin.clone(), name: name.into(), sub: Some(sub.into()), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(matches!(typed("mod", "ban").first(), Some(Action::Form { title, .. }) if title == "/mod ban"), "/mod ban opens the ban popup");
+    assert!(!said(&command(&bot, &admin, "staff", Some("backup create"), &[], None, NOW)).contains("Pick what you want"));
+    assert!(!said(&command(&bot, &admin, "staff", Some("ticket type-list"), &[], None, NOW)).contains("Pick what you want"), "a grouped part typed with a dash");
     // a stale or invented pick is answered, not ignored
     assert!(said(&pick("gmenu:mod", "balance")).contains("older message"));
     assert!(said(&pick("gmenu:nowhere", "ban")).contains("older message"));
@@ -261,12 +266,16 @@ fn help_lists_what_is_switched_on_here_and_nothing_else() {
     bot.db.get().set_module_enabled(G, "plural", false).unwrap();
     let before = said(&command(&bot, &me, "help", None, &[], None, NOW));
     assert!(before.contains("`/rank`"), "{before}");
-    assert!(!before.contains("Moderation tools"), "moderation is off here: {before}");
+    assert!(!before.contains("**Moderation**"), "moderation is off here: {before}");
     assert!(!before.contains("plural"), "{before}");
     bot.db.get().set_module_enabled(G, "moderation", true).unwrap();
     bot.db.get().set_module_enabled(G, "plural", true).unwrap();
     let after = said(&command(&bot, &me, "help", None, &[], None, NOW));
-    assert!(after.contains("Moderation tools") && after.contains("ban"), "{after}");
+    assert!(!after.contains("**Moderation**"), "staff tools are shown to staff only: {after}");
+    let boss = member("900000000000000042", "Boss", 8);
+    let staff_view = said(&command(&bot, &boss, "help", None, &[], None, NOW));
+    assert!(staff_view.contains("**Moderation**") && staff_view.contains("ban"), "{staff_view}");
+    assert!(!after.contains("/about") && !after.contains("/report"), "commands another one replaced are not listed: {after}");
     assert!(after.contains("`/me`") && after.contains("plural"), "{after}");
     assert!(command(&bot, &me, "help", None, &[], None, NOW).iter().all(|a| matches!(a, Action::Reply { card } if card.private)), "only the asker sees it");
 }
@@ -428,4 +437,20 @@ fn a_restart_heads_up_goes_to_the_announcements_channel_only() {
     let text = out.iter().find_map(|a| match a { Action::SendText { channel, text, .. } if channel == "800000000000000099" => Some(text.clone()), _ => None }).expect("posted there");
     assert!(text.contains("restarting in 5 minutes") && text.contains("Private windows"), "{text}");
     assert!(bot.restart_notice(G, 1).iter().any(|a| matches!(a, Action::SendText { text, .. } if text.contains("in a minute"))));
+}
+
+#[test]
+fn a_member_appeals_from_the_button_on_their_dm() {
+    let (_t, bot) = bot();
+    bot.db.get().set_module_enabled(G, "moderation", true).unwrap();
+    bot.settings.set(G, "moderation", "logChannel", &serde_json::json!(CH)).unwrap();
+    let boss = member("900000000000000001", "Boss", ADMINISTRATOR);
+    let kai = member("900000000000000051", "Kai", 0);
+    let out = command(&bot, &boss, "timeout", None, &[("duration", "10m"), ("reason", "spam")], Some(kai.clone()), NOW);
+    let button = out.iter().find_map(|a| match a { Action::Dm { card, .. } => card.buttons.iter().find(|b| b.id.starts_with(gb_core::moderation::APPEAL_DM)).cloned(), _ => None }).expect("an Appeal button on the DM");
+    let (g, case) = button.id.strip_prefix(gb_core::moderation::APPEAL_DM).unwrap().split_once(':').unwrap();
+    assert_eq!(g, G);
+    // what the Discord layer runs when the popup from that button is sent
+    let sent = command(&bot, &kai, "appeal", None, &[("case", case), ("why", "It was a mistake")], None, NOW + 1000);
+    assert!(said(&sent).contains("was sent to staff"), "{}", said(&sent));
 }

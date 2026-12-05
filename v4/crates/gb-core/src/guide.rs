@@ -8,10 +8,10 @@ use serde_json::{json, Value};
 
 /// More than the one-line summary, for the commands that need it. Each key must be a real command (a test checks).
 pub const NOTES: &[(&str, &str)] = &[
-    ("rank", "Shows a picture card with the level, place and progress to the next level. Everyone has their own card: the theme, colours and background picture are chosen from the buttons under the card, and a server can set one background for everyone who has not picked their own (the Images page). Leave the member box empty to see your own."),
+    ("rank", "Shows a picture card with the level, place and progress to the next level. Everyone has their own card: the theme, colors and background picture are chosen from the buttons under the card, and a server can set one background for everyone who has not picked their own (the Images page). Leave the member box empty to see your own."),
     ("leaderboard", "The top members of the server by XP, reputation or messages, a page at a time. For a board that keeps itself up to date in a channel, use the live board instead."),
     ("images", "The server's picture gallery. Every picture saved for the bot lives here so it can be used again. `list` numbers them, `add` opens a form that takes up to 10 pictures (PNG, JPG, GIF or WebP under 8 MB), `use` puts one on the welcome message, the goodbye message or the rank cards, `stop` takes it off again, and `remove` deletes it (anywhere it is already in use keeps its own copy). The same gallery is on the Images page of the app and the dashboard. Staff only."),
-    ("greeting", "Opens a small form to add or remove the picture that goes with welcome or goodbye messages. For the full designer (picture card, words, colours and a live preview) use the Welcome page of the app or the dashboard."),
+    ("greeting", "Opens a small form to add or remove the picture that goes with welcome or goodbye messages. For the full designer (picture card, words, colors and a live preview) use the Welcome page of the app or the dashboard."),
     ("verify", "A gate new members pass before they see the server. `setup` picks the role, the channel and the message, `panel` posts the button, `repost` posts it again, `status` shows how it is set up, and `reset` takes someone back to the start. With the captcha turned on, members type a short code."),
     ("music", "Plays music in your voice channel. `player` posts the player with its buttons (play or pause, skip, stop, volume, shuffle, repeat, queue and **Start mine**). If you are in a voice channel with no music bot, **Start mine** finds a free music bot, joins your channel and starts a second queue, so two calls can listen to different music. `sound` has the filters and the volume, `playlists` and `save` keep your own lists, and `lyrics` shows the words to the song that is playing."),
     ("ticket", "Support tickets. Staff run `setup` and `panel` to post the buttons members press to open a ticket; the `type` parts add your own ticket types. Inside a ticket staff can `close`, `add` or `remove` people, `rename`, set the `priority`, see `info` and save a `transcript`. The `watch` parts keep a private log of reported people."),
@@ -64,12 +64,9 @@ fn plain(about: &str) -> String {
         _ => about.to_string(),
     }
 }
-/// How a member reaches a command: on its own, or inside a group's menu.
+/// How a member types a command: on its own (`/rank`), or inside its group (`/mod ban`).
 pub fn path(command: &str) -> String {
-    match crate::folds::group_of(command) {
-        Some(g) => format!("/{g} → {command}"),
-        None => format!("/{command}"),
-    }
+    crate::folds::path(command)
 }
 fn options_json(options: &[Opt]) -> Vec<Value> {
     options.iter().map(|o| json!({ "name": o.name, "about": o.about, "required": o.required, "takes": takes_words(&o.takes) })).collect()
@@ -79,21 +76,21 @@ fn command_json(c: &CommandSpec) -> Value {
     json!({
         "name": c.name, "path": path(c.name), "about": plain(c.about), "staff": staff_only(c.about), "note": note,
         "options": options_json(c.options),
-        "subs": c.subs.iter().map(|s| json!({ "name": s.name, "about": plain(s.about), "staff": staff_only(s.about), "options": options_json(s.options) })).collect::<Vec<_>>(),
+        "subs": c.subs.iter().filter(|s| !crate::folds::hidden(c.name, Some(s.name))).map(|s| json!({ "name": if crate::folds::group_of(c.name).is_some() { s.name.replace(' ', "-") } else { s.name.to_string() }, "path": crate::folds::part_path(c.name, s.name), "about": plain(s.about), "staff": staff_only(s.about), "options": options_json(s.options) })).collect::<Vec<_>>(),
     })
 }
 /// Everything, by module: `{ modules: [{ id, name, about, commands: [...] }], groups: [[name, about]] }`.
 pub fn reference() -> Value {
     let mut modules: Vec<Value> = Vec::new();
     for m in MODULES {
-        let list: Vec<Value> = commands().filter(|c| c.module == m.id).map(command_json).collect();
+        let list: Vec<Value> = commands().filter(|c| c.module == m.id && !crate::folds::hidden(c.name, None)).map(command_json).collect();
         if list.is_empty() { continue; }
         // a module's about ends with the commands it adds; the guide lists them properly
         let about = m.about.split(" /").next().unwrap_or(m.about).trim_end_matches('.').to_string() + ".";
         modules.push(json!({ "id": m.id, "name": m.name, "about": about, "commands": list }));
     }
     // commands of modules that are always on (help, notifications)
-    let rest: Vec<Value> = commands().filter(|c| !MODULES.iter().any(|m| m.id == c.module)).map(command_json).collect();
+    let rest: Vec<Value> = commands().filter(|c| !MODULES.iter().any(|m| m.id == c.module) && !crate::folds::hidden(c.name, None)).map(command_json).collect();
     if !rest.is_empty() { modules.push(json!({ "id": "core", "name": "Always on", "about": "Commands every server has, whichever modules are on.", "commands": rest })); }
     json!({ "modules": modules, "groups": crate::folds::GROUPS.iter().map(|(g, a, _)| json!([g, a])).collect::<Vec<_>>() })
 }
@@ -119,7 +116,7 @@ fn one_command(c: &CommandSpec, on: bool) -> Card {
     if !c.subs.is_empty() {
         let mut text = String::from("**Parts**");
         for s in c.subs.iter().take(30) {
-            let line = format!("\n`{}` · {}{}{}", s.name, plain(s.about), if staff_only(s.about) { " (staff)" } else { "" }, if s.options.is_empty() { String::new() } else { format!("\n-# {}", clip(&options_line(s.options), 300)) });
+            let line = format!("\n`{}` · {}{}{}", crate::folds::part_path(c.name, s.name), plain(s.about), if staff_only(s.about) { " (staff)" } else { "" }, if s.options.is_empty() { String::new() } else { format!("\n-# {}", clip(&options_line(s.options), 300)) });
             if text.chars().count() + line.chars().count() > 1900 { text.push_str("\n…and more. The Commands guide in the app lists them all."); break; }
             text.push_str(&line);
         }
@@ -140,13 +137,13 @@ fn list_card(title: String, about: &str, rows: &[&CommandSpec], enabled: &dyn Fn
 pub fn explain(query: &str, enabled: &dyn Fn(&str) -> bool) -> Card {
     let q = query.trim().trim_start_matches('/').trim().to_ascii_lowercase();
     let q = q.split(['→', ' ']).filter(|w| !w.is_empty() && *w != "→").collect::<Vec<_>>();
-    // "/mod → ban", "mod ban", "ban": the last word that names a command wins, else the first
+    // "/mod ban", "mod → ban", "ban": the last word that names a command wins, else the first
     let find = |name: &str| commands().find(|c| c.name == name);
     if let Some(c) = q.iter().rev().find_map(|w| find(w)) { return one_command(c, enabled(c.module)); }
     if let Some(first) = q.first() {
         if let Some((g, about, members)) = crate::folds::GROUPS.iter().find(|(g, _, _)| g == first) {
             let rows: Vec<&CommandSpec> = members.iter().filter_map(|n| find(n)).collect();
-            return list_card(format!("/{g} · {about}"), "Everything inside this group. Pick one from the menu the group opens.", &rows, enabled);
+            return list_card(format!("/{g} · {about}"), "Everything inside this group. Type the group and then the part, for example the first one below.", &rows, enabled);
         }
         if let Some(m) = MODULES.iter().find(|m| m.id == *first || m.name.to_ascii_lowercase() == q.join(" ")) {
             let rows: Vec<&CommandSpec> = commands().filter(|c| c.module == m.id).collect();
@@ -179,10 +176,10 @@ mod tests {
                 }
             }
         }
-        let mut want: Vec<String> = commands().map(|c| c.name.to_string()).collect();
+        let mut want: Vec<String> = commands().filter(|c| !crate::folds::hidden(c.name, None)).map(|c| c.name.to_string()).collect();
         want.sort();
         seen.sort();
-        assert_eq!(seen, want, "every command, once");
+        assert_eq!(seen, want, "every command members can type, once");
     }
     #[test]
     fn every_note_is_for_a_real_command_and_the_hand_written_ones_stay_short() {
@@ -201,11 +198,11 @@ mod tests {
         let off = |m: &str| m != "member-management";
         let text = |c: &Card| format!("{} {}", c.title.clone().unwrap_or_default(), c.lines.join(" "));
         let images = explain("/images", &on);
-        assert!(text(&images).contains("/server → images") && text(&images).contains("Staff only") && text(&images).contains("`use`") && text(&images).contains("number"), "{}", text(&images));
+        assert!(text(&images).contains("/server images") && text(&images).contains("Staff only") && text(&images).contains("`use`") && text(&images).contains("number"), "{}", text(&images));
         assert!(text(&explain("/images", &off)).contains("turned off in this server"));
-        assert!(text(&explain("server images", &on)).contains("/server → images"), "the way members reach it works too");
-        assert!(text(&explain("/server → images", &on)).contains("picture gallery"));
-        assert!(text(&explain("mod", &on)).contains("`/mod → ban`"), "a group lists its commands");
+        assert!(text(&explain("server images", &on)).contains("/server images"), "the way members reach it works too");
+        assert!(text(&explain("/server images", &on)).contains("picture gallery"));
+        assert!(text(&explain("mod", &on)).contains("`/mod ban`"), "a group lists its commands");
         assert!(text(&explain("Welcome", &on)).contains("Welcome commands") && text(&explain("music", &on)).contains("Plays music"));
         assert!(text(&explain("gallery", &on)).contains("images"), "a guess finds the command by its words");
         assert!(text(&explain("zzzz nothing", &on)).contains("Nothing by that name"));

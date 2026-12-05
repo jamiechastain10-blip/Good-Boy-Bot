@@ -16,6 +16,8 @@ use std::sync::Mutex;
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "moderation";
+/// The Appeal button on a warning sent by DM: `appealdm:<server>:<case>`.
+pub const APPEAL_DM: &str = "appealdm:";
 pub static SETTINGS: &[Def] = &[
     Def { key: "logChannel", label: "Mod log channel", kind: Kind::Channel, default: Fallback::None },
     Def { key: "raidProtection", label: "Raid protection", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -326,7 +328,14 @@ impl Mod<'_> {
         if !told.is_empty() {
             let dm = self.settings.bool(self.guild, MODULE, "dmOnAction");
             let text = format!("**{}**: {told}", short(self.guild_name, 60));
-            if dm { out.push(Action::Dm { user: user.id.clone(), card: Card::new(Area::Moderation).line(text.clone()), or_in: None }); }
+            if dm {
+                // a warning, timeout or kick can be appealed straight from the DM (this is what /appeal did)
+                let mut card = Card::new(Area::Moderation).line(text.clone());
+                if matches!(kind, "warn" | "timeout" | "kick") {
+                    if let Some(id) = case["id"].as_i64() { card = card.button_with(format!("{APPEAL_DM}{}:{id}", self.guild), "Appeal", ButtonStyle::Plain, Some("📨".into())); }
+                }
+                out.push(Action::Dm { user: user.id.clone(), card, or_in: None });
+            }
             case["told"] = json!(text);
             case["dm"] = json!(dm);
             self.set_case(&user.id, &case);

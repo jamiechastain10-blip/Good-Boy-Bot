@@ -155,19 +155,19 @@
   function coloursCard() {
     const o = S.o, c = Object.assign({}, o.prefs.colours || {});
     if (!paid()) {
-      return h('div', { class: 'card own-colours locked', id: 'own-colours' }, h('div', { class: 'row' }, h('div', { class: 'text' }, h('h2', {}, 'Your own colours ', h('span', { class: 'tag' }, 'Supporter')),
-        h('p', { class: 'muted' }, 'Supporters can give this dashboard their own colours: pick an accent, a background, cards and text, or start from a ready-made set. They show in the app and on the phone and web dashboard, and the right-click menu follows them.')),
+      return h('div', { class: 'card own-colours locked', id: 'own-colours' }, h('div', { class: 'row' }, h('div', { class: 'text' }, h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')),
+        h('p', { class: 'muted' }, 'Supporters can give this dashboard their own colors: pick an accent, a background, cards and text, or start from a ready-made set. They show in the app and on the phone and web dashboard, and the right-click menu follows them.')),
         h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, () => call('open', { what: 'supporter' })) }, 'Become a supporter')),
         h('div', { class: 'own-swatches', 'aria-hidden': 'true' }, OWN_PRESETS.map(([n, p]) => h('span', { class: 'own-swatch', title: n, style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }))));
     }
     const pick = (key, label) => h('label', { class: 'own-pick' }, h('input', { type: 'color', value: c[key], oninput: (e) => { c[key] = e.target.value; ownColours(c); }, onchange: (e) => setColours({ [key]: e.target.value, on: true }) }), h('span', {}, label));
     return h('div', { class: 'card own-colours', id: 'own-colours' },
-      h('div', { class: 'row' }, h('div', { class: 'text' }, h('h2', {}, 'Your own colours ', h('span', { class: 'tag' }, 'Supporter')), h('p', { class: 'muted' }, 'Thanks for supporting Good Boy. These colours go over the look you picked above, here and on the phone and web dashboard.')),
-        h('input', { type: 'checkbox', class: 'toggle', role: 'switch', 'aria-label': 'Use my own colours', checked: o.prefs.colours && o.prefs.colours.on ? true : null, onchange: (e) => setColours({ on: e.target.checked }, e.target.checked ? 'Your colours are on.' : 'Back to the regular colours.') })),
+      h('div', { class: 'row' }, h('div', { class: 'text' }, h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')), h('p', { class: 'muted' }, 'Thanks for supporting Good Boy. These colors go over the look you picked above, here and on the phone and web dashboard.')),
+        h('input', { type: 'checkbox', class: 'toggle', role: 'switch', 'aria-label': 'Use my own colors', checked: o.prefs.colours && o.prefs.colours.on ? true : null, onchange: (e) => setColours({ on: e.target.checked }, e.target.checked ? 'Your colors are on.' : 'Back to the regular colors.') })),
       h('div', { class: 'own-picks' }, pick('accent', 'Accent'), pick('bg', 'Background'), pick('panel', 'Cards'), pick('ink', 'Text')),
       h('div', { class: 'stack' }, h('span', { class: 'muted small' }, 'Start from a set'),
-        h('div', { class: 'btns' }, OWN_PRESETS.map(([n, p]) => h('button', { class: 'btn quiet small own-preset', type: 'button', onclick: () => setColours(Object.assign({ on: true }, p), `${n} colours on.`) }, h('span', { class: 'own-swatch', style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }), n)),
-          h('button', { class: 'btn quiet small', type: 'button', onclick: () => setColours({ reset: true }, 'Colours put back to the first set.') }, 'Reset'))));
+        h('div', { class: 'btns' }, OWN_PRESETS.map(([n, p]) => h('button', { class: 'btn quiet small own-preset', type: 'button', onclick: () => setColours(Object.assign({ on: true }, p), `${n} colors on.`) }, h('span', { class: 'own-swatch', style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }), n)),
+          h('button', { class: 'btn quiet small', type: 'button', onclick: () => setColours({ reset: true }, 'Colors put back to the first set.') }, 'Reset'))));
   }
   function ago(ms) {
     const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -289,7 +289,7 @@
   function barChart(bits, label, ends, colour) {
     const top = Math.max(1, ...bits.map((b) => b.value || 0));
     return [h('div', { class: 'modchart', style: `--n:${bits.length}`, role: 'img', 'aria-label': label }, bits.map((b) => h('div', { class: 'modbar', title: b.tip },
-      h('div', { class: 'modstack', style: `height:${Math.round(((b.value || 0) / top) * 100)}%` }, b.value ? h('i', { style: `flex:1;background:${b.colour || colour || 'var(--accent)'}` }) : null)))),
+      h('div', { class: 'modstack', style: `height:${Math.round(((b.value || 0) / top) * 100)}%` }, b.value ? h('i', { style: `flex:1;background:${b.color || color || 'var(--accent)'}` }) : null)))),
     ends ? h('div', { class: 'modaxis muted small' }, ends.map((e) => h('span', {}, e))) : null];
   }
   /** How a whole splits into parts: a line per part with a bar, the count and its share. `rows`: [[label, count, colour?]]. */
@@ -298,7 +298,7 @@
     if (!all) return h('p', { class: 'muted' }, 'Nothing yet.');
     const top = Math.max(...rows.map((r) => r[1] || 0));
     return h('div', { class: 'spread' }, rows.map(([label, count, colour]) => h('div', { class: 'spreadrow', title: `${label}: ${Number(count).toLocaleString()} ${unit || ''} (${Math.round((count / all) * 100)}%)`.replace(/\s+\(/, ' (') },
-      h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${colour ? `background:${colour}` : ''}` }) : null),
+      h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${color ? `background:${colour}` : ''}` }) : null),
       h('b', {}, Number(count).toLocaleString()), h('span', { class: 'muted small' }, `${Math.round((count / all) * 100)}%`))));
   }
   /** One fact in a grid of facts: a small label, the number, and a line under it. */
@@ -1875,21 +1875,21 @@
           h('div', { class: 'msgprev', 'aria-label': `How the ${kind} message will look` }, h('b', {}, 'Good Boy ', h('span', { class: 'tagapp' }, 'APP')),
             h('div', { class: 'msgtext' }, out.text ? boldWords(out.text) : h('span', { class: 'muted' }, 'No message written yet')),
             img ? h('img', { class: 'picprev wide', src: img, alt: 'The picture, as it will be sent' }) : null),
-          v.look === 'card' && !out.has_picture ? h('p', { class: 'muted small' }, 'No background picture yet, so the card uses its colour theme. Add one to make it yours.') : null);
+          v.look === 'card' && !out.has_picture ? h('p', { class: 'muted small' }, 'No background picture yet, so the card uses its color theme. Add one to make it yours.') : null);
       };
       const soon = () => { clearTimeout(timer); timer = setTimeout(paint, 250); };
       const field = (label, el, hint) => h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
       const box = (f, max, area, ph) => { const el = area ? h('textarea', { rows: 3, maxlength: max, placeholder: ph || '' }) : h('input', { type: 'text', maxlength: max, placeholder: ph || '' }); el.value = v[f]; el.addEventListener('input', () => { v[f] = el.value; soon(); }); return el; };
       const message = box('message', 1900, true);
       const holes = h('div', { class: 'btns holes' }, HOLES.map(([code, label]) => h('button', { class: 'btn quiet small', type: 'button', title: `Adds ${code}`, onclick: () => { const at = message.selectionStart ?? message.value.length; message.value = message.value.slice(0, at) + code + message.value.slice(message.selectionEnd ?? at); v.message = message.value; message.focus(); message.setSelectionRange(at + code.length, at + code.length); soon(); } }, label)));
-      const wheel = h('input', { type: 'color', class: 'colourwheel', value: /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent : '#6b93ff', 'aria-label': 'Ring and bar colour (picker)' });
-      const code = h('input', { type: 'text', class: 'colourcode', maxlength: 7, value: v.accent, placeholder: '#rrggbb', spellcheck: 'false', 'aria-label': 'Ring and bar colour (code)' });
+      const wheel = h('input', { type: 'color', class: 'colourwheel', value: /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent : '#6b93ff', 'aria-label': 'Ring and bar color (picker)' });
+      const code = h('input', { type: 'text', class: 'colourcode', maxlength: 7, value: v.accent, placeholder: '#rrggbb', spellcheck: 'false', 'aria-label': 'Ring and bar color (code)' });
       wheel.addEventListener('input', () => { code.value = v.accent = wheel.value; soon(); });
       code.addEventListener('input', () => { v.accent = code.value; if (/^#[0-9a-f]{6}$/i.test(code.value)) { wheel.value = code.value; soon(); } });
-      const theme = h('select', { 'aria-label': 'Colours behind your picture', onchange: (e) => { v.theme = e.target.value; soon(); } }, THEME_CHOICES.map(([id, label]) => h('option', { value: id, selected: id === v.theme }, label)));
+      const theme = h('select', { 'aria-label': 'Colors behind your picture', onchange: (e) => { v.theme = e.target.value; soon(); } }, THEME_CHOICES.map(([id, label]) => h('option', { value: id, selected: id === v.theme }, label)));
       const cardFields = h('div', { class: 'stack', hidden: v.look !== 'card' },
         field('Big words', box('title', 120, false), 'You can use {username}, {server} and {count} here too.'), field('Smaller words', box('line', 160, false)),
-        h('div', { class: 'row2' }, field('Ring and bar colour', h('div', { class: 'colourrow' }, wheel, code)), field('Colours behind your picture', theme)));
+        h('div', { class: 'row2' }, field('Ring and bar color', h('div', { class: 'colourrow' }, wheel, code)), field('Colors behind your picture', theme)));
       const look = h('div', { class: 'seg', role: 'group', 'aria-label': 'Look' }, [['plain', 'Words'], ['card', 'Picture card']].map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(v.look === id), onclick: (e) => { v.look = id; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); cardFields.hidden = id !== 'card'; soon(); } }, label)));
       const reload = () => build();
       const picture = h('div', { class: 'field' }, h('label', {}, 'Upload a picture'),
@@ -1996,7 +1996,7 @@
         if (S.modTab === 'who') { body.replaceChildren(whoCard(g, m, r)); return; }
         if (S.modTab === 'history') { body.replaceChildren(historyCard(g, m)); return; }
         if (S.modTab === 'commands') {
-          body.replaceChildren(h('div', { class: 'card' }, m.commands.length ? m.commands.map((c) => h('div', { class: 'cmdrow' }, h('code', {}, `/${c.name}`), h('div', {}, h('div', {}, c.about), c.subs.length ? h('div', { class: 'muted small' }, c.subs.join(' · ')) : null)))
+          body.replaceChildren(h('div', { class: 'card' }, m.commands.length ? m.commands.map((c) => h('div', { class: 'cmdrow' }, h('code', {}, c.path || `/${c.name}`), h('div', {}, h('div', {}, c.about), c.subs.length ? h('div', { class: 'muted small' }, c.subs.join(' · ')) : null)))
             : h('p', { class: 'muted' }, 'This module has no commands of its own.')));
           return;
         }
@@ -2214,7 +2214,7 @@
             [[0, 'Never (they stay until Discord clears them)'], [60, 'After 1 minute of nobody touching them'], [120, 'After 2 minutes'], [180, 'After 3 minutes'], [300, 'After 5 minutes (the default)'], [600, 'After 10 minutes']].map(([v, l]) => h('option', { value: v, selected: Number(o.prefs.private_dismiss_seconds ?? 180) === v }, l))),
             h('p', { class: 'muted small' }, 'Replies only the member can see (balance, forms, lists, game windows) are taken down after this long without anyone pressing anything on them. Pressing a button starts the wait again, and game windows have a Close button. Exports and transcripts stay.')),
           h('div', {}, h('span', {}, 'Look'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Look' }, ...[['pixel', 'Pixel'], ['classic', 'Classic']].map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String((document.documentElement.dataset.look || 'pixel') === v), onclick: () => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); } }, l)))),
-          h('div', {}, h('span', {}, 'Colours (classic look)'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colours' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
+          h('div', {}, h('span', {}, 'Colors (classic look)'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colors' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
       coloursCard(),
       h('div', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small path' }, o.data_folder),
         h('div', { class: 'btns' }, h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => call('open', { what: 'data' })) }, 'Open folder'),
@@ -2381,9 +2381,9 @@
     look: () => document.documentElement.dataset.look || 'pixel',
     setTheme: async (t) => { try { await call('prefs_set', { patch: { theme: t } }); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
     setLook: (v) => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); },
-    paid, coloursOn: () => !!(S.o && S.o.prefs.colours && S.o.prefs.colours.on && paid()),
-    setColours: (on) => setColours({ on }, on ? 'Your colours are on.' : 'Back to the regular colours.'),
-    colours: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
+    paid, coloursOn: () => !!(S.o && S.o.prefs.colors && S.o.prefs.colors.on && paid()),
+    setColours: (on) => setColours({ on }, on ? 'Your colors are on.' : 'Back to the regular colors.'),
+    colors: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
     openLink: (url) => window.open(url, '_blank', 'noopener'),
     caseItems: (el) => (S.page === 'cases' && S.caseMenu ? S.caseMenu(el) : []),
     toast,

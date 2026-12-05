@@ -6,7 +6,7 @@ use crate::community;
 use crate::modplus;
 use crate::casino;
 use crate::fish;
-use crate::{plural, altwatch, timezones, roster, achievements, backup, botnews, clips, critters, engagement, integrations, stats, tempvoice, tts, partyfinder, quotes, counting, deadchat, eclipseid, family, notify, economy, messages, fun, invites, modmail, roleplay, utility, giveaways, levels, logs, moderation, money, music, reminders, roles, tags, tickets, welcome, Action, Area, ButtonEvent, Card, CommandEvent, Db, FormEvent, MessageEvent, Place, Settings};
+use crate::{plural, altwatch, timezones, roster, achievements, backup, botnews, clips, critters, engagement, integrations, stats, tempvoice, tts, partyfinder, quotes, counting, deadchat, eclipseid, family, notify, economy, messages, fun, invites, modmail, roleplay, utility, giveaways, levels, logs, moderation, money, music, reminders, roles, tags, tickets, welcome, Action, Area, ButtonEvent, Card, CommandEvent, Db, FormEvent, MessageEvent, Place, Select, Settings};
 use gb_data::Store;
 
 /// Private messages go after this many seconds of nobody touching them (Discord lets a bot take one down for 15 minutes).
@@ -429,7 +429,7 @@ pub struct CommandSpec {
 /// The commands levels and money answer. Every module lists its own; `commands()` gathers them all.
 const OWN: &[CommandSpec] = &[
     CommandSpec { name: "rank", about: "See your level, or someone else's", module: levels::MODULE, options: &[Opt { name: "member", about: "Whose level to show (yours if empty)", takes: Takes::Member, required: false }], subs: &[] },
-    CommandSpec { name: "leaderboard", about: "Top members", module: levels::MODULE, options: &[Opt { name: "type", about: "What to rank", takes: Takes::Choice(&[("XP", "xp"), ("Reputation", "rep"), ("Messages", "messages")]), required: false }, Opt { name: "page", about: "Page", takes: Takes::Whole { min: 1, max: 100_000 }, required: false }], subs: &[] },
+    CommandSpec { name: "leaderboard", about: "Top members", module: levels::MODULE, options: &[Opt { name: "type", about: "What to rank", takes: Takes::Choice(&[("XP", "xp"), ("Reputation", "rep"), ("Messages", "messages"), ("Coins, streaks, fishing and more", "money")]), required: false }, Opt { name: "page", about: "Page", takes: Takes::Whole { min: 1, max: 100_000 }, required: false }], subs: &[] },
 ];
 /// What a group of parts is for, shown in Discord's command list (`/ticket type …`, `/ticket watch …`).
 pub fn group_about(command: &str, group: &str) -> &'static str {
@@ -449,6 +449,8 @@ pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
     OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(critters::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
 }
 
+/// The menu under `/help`.
+const HELP_PICK: &str = "help:topic";
 /// Modules a brand-new server starts with.
 pub const STARTING_MODULES: &[&str] = &[levels::MODULE, money::MODULE, moderation::MODULE, welcome::MODULE, roles::MODULE, tickets::MODULE, reminders::MODULE, giveaways::MODULE, tags::MODULE, fun::MODULE, music::MODULE];
 
@@ -541,33 +543,44 @@ impl Bot {
             let _ = db.default_module(guild, module, true);
         }
     }
-    /// `/help`: what this server can use, named the way members reach it (`/mod` then ban, `/rank`...). Only features
-    /// that are switched on here are listed.
-    pub fn help(&self, guild: &str) -> Card {
-        let mut alone: Vec<String> = Vec::new();
-        let mut grouped: std::collections::BTreeMap<&'static str, Vec<&'static str>> = std::collections::BTreeMap::new();
-        for c in commands().filter(|c| !c.name.contains(' ')) {
-            if c.module != notify::MODULE && !self.on(guild, c.module) { continue; }
-            match crate::folds::group_of(c.name) {
-                Some(g) => grouped.entry(g).or_default().push(c.name),
-                None => alone.push(format!("`/{}`", c.name)),
+    /// `/help`: what this server can use, the way members type it (`/mod ban`, `/rank`...). Only features that are
+    /// switched on here are listed, staff tools only for staff, and a menu opens any section for the details.
+    pub fn help(&self, guild: &str, member: &Member) -> Card {
+        let staff = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD | crate::perms::MANAGE_MESSAGES | crate::perms::MODERATE_MEMBERS | crate::perms::KICK_MEMBERS | crate::perms::BAN_MEMBERS) != 0;
+        let usable = |c: &CommandSpec| (c.module == notify::MODULE || self.on(guild, c.module)) && (staff || !crate::guide::staff_only(c.about));
+        let mut card = Card::new(Area::General).title("🐶 Good Boy · what you can do here".to_string()).private()
+            .line("Type `/` in Discord and start typing any word below: Discord finds it for you. Pick a section in the menu for what each one does.");
+        // everyday commands that stand on their own
+        let (mut everyday, mut staff_alone): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+        for c in commands().filter(|c| crate::folds::group_of(c.name).is_none() && !crate::folds::hidden(c.name, None) && usable(c)) {
+            if crate::guide::staff_only(c.about) { staff_alone.push(format!("`/{}`", c.name)) } else { everyday.push(format!("`/{}`", c.name)) }
+        }
+        if !everyday.is_empty() { card = card.line(format!("⭐ **Everyday**\n{}", everyday.join(" · "))); }
+        let mut topics: Vec<(String, String, Option<String>)> = Vec::new();
+        let mut section = |card: Card, staff_groups: bool| -> Card {
+            let mut card = card;
+            for (group, _, members) in crate::folds::GROUPS.iter().filter(|(g, _, _)| crate::folds::staff_group(g) == staff_groups) {
+                let parts: Vec<&str> = members.iter().filter_map(|n| commands().find(|c| c.name == *n)).filter(|c| usable(c)).map(|c| c.name).collect();
+                if parts.is_empty() { continue; }
+                card = card.line(format!("{} **{}** · `/{group}`\n-# {}", crate::folds::emoji(group), crate::folds::label(group), parts.join(" · ")));
+                topics.push((format!("{} · /{group}", crate::folds::label(group)), (*group).to_string(), Some(crate::folds::emoji(group).to_string())));
             }
+            card
+        };
+        card = section(card, false);
+        if staff {
+            card = card.line("**Staff tools**");
+            card = section(card, true);
+            if !staff_alone.is_empty() { card = card.line(format!("-# Also: {}", staff_alone.join(" · "))); }
         }
-        let mut card = Card::new(Area::General).title("Good Boy · what you can use here".to_string()).private();
-        let mut any = false;
-        for (group, about, _) in crate::folds::GROUPS {
-            if let Some(names) = grouped.get(group) {
-                any = true;
-                card = card.line(format!("`/{group}` · {about}\n-# {}", names.join(" · ")));
-            }
+        if everyday.is_empty() && topics.is_empty() {
+            return card.line("No features are turned on yet. An admin can turn them on from the dashboard, or with `/server modules`.");
         }
-        if !alone.is_empty() {
-            any = true;
-            alone.sort();
-            card = card.line(format!("**Commands on their own**\n{}", alone.join(" ")));
+        topics.truncate(25);
+        if !topics.is_empty() {
+            card = card.select(Select { id: HELP_PICK.into(), placeholder: "Show me what a section does…".into(), min: 1, max: 1, options: topics });
         }
-        if !any { card = card.line("No features are turned on yet. An admin can turn them on from the dashboard."); }
-        card.line("-# Group commands (like `/mod`) open a menu: pick what you want from it. Staff-only ones only work for staff.\n-# Want the details? Run `/help command:` and type a command, group or module, for example `/help command:images`.")
+        card.line("-# Commands that need details (like `/mod ban`) open a short form. For one command, type `/help` and its name, like `/help command:ban`.")
     }
     fn on(&self, guild: &str, module: &str) -> bool {
         self.db.get().module_enabled(guild, module).unwrap_or(false)
@@ -1552,7 +1565,7 @@ impl Bot {
         for spec in commands() {
             let subs: Vec<serde_json::Value> = if spec.subs.is_empty() { Vec::new() } else { spec.subs.iter().map(|s| part(s.name, s.about, s.options, crate::forms::owns_popup(spec.name, Some(s.name)))).collect() };
             let module = self.module_name(spec.module);
-            let reach = crate::folds::group_of(spec.name).map(|g| format!("/{g} → {}", spec.name)).unwrap_or_else(|| format!("/{}", spec.name));
+            let reach = crate::folds::path(spec.name);
             list.push(serde_json::json!({ "name": spec.name, "about": spec.about, "module": spec.module, "module_name": module, "discord": reach,
                 "own_popup": spec.subs.is_empty() && crate::forms::owns_popup(spec.name, None), "fields": if spec.subs.is_empty() { crate::forms::fields_for(spec.options).iter().map(&field).collect::<Vec<_>>() } else { Vec::new() }, "subs": subs }));
         }
@@ -1642,8 +1655,12 @@ impl Bot {
     /// `name_of` gives a member's display name when the Discord layer knows it; `roll(lo, hi)` picks a whole
     /// number between the two.
     pub fn on_command(&self, ev: &CommandEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
-        // a group command (`/mod`, `/money`...) opens a menu of what is inside it
+        // a group command (`/mod ban`, `/server backup create`) is the real command inside it; with no part (an older
+        // command list Discord still had) it opens a menu of what is inside it
         if crate::folds::is_group(&ev.name) {
+            if let Some((name, sub)) = ev.sub.as_deref().and_then(|s| crate::folds::unfold(&ev.name, s)) {
+                return self.on_command(&CommandEvent { name, sub, ..ev.clone() }, name_of, roll);
+            }
             return crate::folds::menu_card(&ev.name).map(|card| vec![Action::Reply { card }]).unwrap_or_else(|| vec![private("Nothing is in that group.")]);
         }
         let seen = self.db.seen();
@@ -1690,6 +1707,11 @@ impl Bot {
         }
         let one = match (ev.name.as_str(), ev.sub.as_deref()) {
             ("rank", _) => levels::rank(&self.db, &self.settings, ev),
+            // the money boards (coins, streaks, fishing...) live in the same /leaderboard
+            ("leaderboard", _) if ev.args.get("type").map(String::as_str) == Some("money") => {
+                if let Some(no) = self.refused(&ev.guild, money::MODULE, &ev.place, &ev.member) { return vec![no]; }
+                return self.run_command(&CommandEvent { name: "top".into(), sub: None, args: Default::default(), from_form: true, ..ev.clone() }, name_of, roll);
+            }
             ("leaderboard" | "liveboard" | "rep" | "serverstats" | "xp" | "levels", _) => {
                 let server = self.server_name(&ev.guild);
                 return self.community(&ev.guild).command(ev, &server, roll);
@@ -1755,11 +1777,11 @@ impl Bot {
                 if let Some(q) = ev.args.get("command").map(|s| s.trim()).filter(|s| !s.is_empty()) {
                     return vec![Action::Reply { card: crate::guide::explain(q, &|m| m == notify::MODULE || self.on(&ev.guild, m)) }];
                 }
-                return vec![Action::Reply { card: self.help(&ev.guild) }];
+                return vec![Action::Reply { card: self.help(&ev.guild, &ev.member) }];
             }
             ("notifications", _) => return notify::command(&self.db, ev),
             ("whatsnew" | "about", _) => return crate::about::command(&ev.name, MODULES.iter().filter(|m| self.on(&ev.guild, m.id)).count()),
-            ("health" | "modules" | "module" | "channel" | "config", _) => return self.info_command(ev),
+            ("health" | "features" | "modules" | "module" | "channel" | "config", _) => return self.info_command(ev),
             ("migrate", _) => return self.migrate_command(ev),
             ("achievements", _) => { let server = self.server_name(&ev.guild); return self.achievements(&ev.guild, &server).command(ev); }
             ("marry" | "family", _) => return self.family(&ev.guild).command(ev, name_of),
@@ -1982,6 +2004,11 @@ impl Bot {
                 Some(crate::folds::Picked::Run { name, sub }) => self.on_command(&CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name, sub, at_ms: ev.at_ms, ..Default::default() }, name_of, roll),
                 None => vec![private("That menu is from an older message. Use the command again.")],
             };
+        }
+        // a section picked in /help's menu: what everything in it does
+        if ev.id == HELP_PICK {
+            let pick = ev.values.first().map(String::as_str).unwrap_or("");
+            return vec![Action::Reply { card: crate::guide::explain(pick, &|m| m == notify::MODULE || self.on(&ev.guild, m)) }];
         }
         // the older-versions menu under /whatsnew
         if ev.id == crate::about::PICK { return crate::about::picked(ev.values.first().map(String::as_str)); }

@@ -220,7 +220,7 @@ impl Engagement<'_> {
         if sub == "send" {
             Action::Form { id: "eng:announce:send".into(), title: "New announcement".into(), fields: vec![ch,
                 Field { id: "title".into(), label: "Announcement title".into(), desc: Some("Optional. A title or color makes it a fancy embed".into()), max: 250, ..Default::default() },
-                text, crate::colours::pick_field("color", "Box colour", None, Some("No colour (plain message)")), roles] }
+                text, crate::colours::pick_field("color", "Box color", None, Some("No color (plain message)")), roles] }
         } else {
             Action::Form { id: "eng:announce:schedule".into(), title: "Schedule an announcement".into(), fields: vec![ch,
                 Field { id: "when".into(), label: "When".into(), placeholder: Some("2h, 1d, or 2026-12-31 18:30".into()), max: 40, required: true, ..Default::default() },

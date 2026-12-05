@@ -1521,7 +1521,7 @@ fn server_backups_like_good_boy_3() {
 fn say_and_sticky_like_good_boy_3() {
     use gb_core::messages::{build, read_link};
     assert_eq!(build("", None, None, None).unwrap_err(), "Write something to post.");
-    assert_eq!(build("x", None, Some("blue"), None).unwrap_err(), "The colour must be a hex code like #5865F2.");
+    assert_eq!(build("x", None, Some("blue"), None).unwrap_err(), "The color must be a hex code like #5865F2.");
     assert_eq!(build("x", None, None, Some("http://a.png")).unwrap_err(), "The picture must be an https:// link.");
     assert_eq!(build("x", Some("Rules"), Some("#5865F2"), None).unwrap().accent, Some(0x5865F2));
     assert_eq!(read_link("https://discord.com/channels/700000000000000001/800000000000000001/900000000000000001"), Some(("700000000000000001".into(), "800000000000000001".into(), "900000000000000001".into())));
@@ -1531,9 +1531,9 @@ fn say_and_sticky_like_good_boy_3() {
     let sent = run(&bot, cmd(&admin, "say", Some("send"), None, &[("message", "Hello all"), ("title", "News")], NOW));
     assert!(text(&sent[0]).contains("✅ Posted in <#") && matches!(&sent[1], Action::Send { card, .. } if card.title.as_deref() == Some("News")));
     // a colour picked from the list works like a typed code, and a typed code wins
-    let picked = run(&bot, cmd(&admin, "say", Some("send"), None, &[("message", "Hi"), ("colour", "#ed4245")], NOW + 1));
+    let picked = run(&bot, cmd(&admin, "say", Some("send"), None, &[("message", "Hi"), ("pick_color", "#ed4245")], NOW + 1));
     assert!(matches!(&picked[1], Action::Send { card, .. } if card.accent == Some(0xed4245)), "{picked:?}");
-    let both = run(&bot, cmd(&admin, "say", Some("send"), None, &[("message", "Hi"), ("color", "#00ff00"), ("colour", "#ed4245")], NOW + 2));
+    let both = run(&bot, cmd(&admin, "say", Some("send"), None, &[("message", "Hi"), ("color", "#00ff00"), ("pick_color", "#ed4245")], NOW + 2));
     assert!(matches!(&both[1], Action::Send { card, .. } if card.accent == Some(0x00ff00)), "{both:?}");
     assert!(text(&run(&bot, cmd(&admin, "say", Some("edit"), None, &[("link", "nope"), ("message", "x")], NOW))[0]).contains("Paste a link to a message in this server"));
     // sticky: set, moved down after a quiet moment, only once for a burst of messages
@@ -1999,10 +1999,10 @@ fn quotes_like_good_boy_3() {
     let asked = run(&bot, cmd(&kai, "quote", None, None, &[("message", link.as_str()), ("style", "color")], NOW));
     assert!(matches!(&asked[0], Action::Quote(q) if q.channel == "800000000000000121" && q.message == "840000000000000001" && q.color && q.check_sees && q.post_in.is_none()), "{asked:?}");
     assert!(text(&run(&bot, cmd(&kai, "quote", None, None, &[("message", link.as_str())], NOW + 3000))[0]).contains("Easy - wait a few seconds between quotes."));
-    // right-click > Apps > Quote Image: posted in the quote channel when one is set
+    // right-click > Apps > Quote Image: always the color quote now, posted in the quote channel when one is set
     bot.settings.set(G, "quotes", "quoteChannel", &json!("800000000000000122")).unwrap();
     let right = run(&bot, cmd(&ana, "Quote Image", None, None, &[("message_id", "840000000000000002"), ("channel_id", CH), ("text", "gg")], NOW));
-    assert!(matches!(&right[0], Action::Quote(q) if !q.color && q.post_in.as_deref() == Some("800000000000000122") && !q.check_sees), "{right:?}");
+    assert!(matches!(&right[0], Action::Quote(q) if q.color && q.post_in.as_deref() == Some("800000000000000122") && !q.check_sees), "{right:?}");
     // the look: classic unless the server picks another; "custom" needs a licence and real colours
     let style = |who: &Member, at: i64| match &run(&bot, cmd(who, "Quote Image", None, None, &[("message_id", "840000000000000009"), ("channel_id", CH), ("text", "gg")], at))[0] {
         Action::Quote(q) => (q.style.clone(), q.custom.clone()), other => panic!("{other:?}"),
