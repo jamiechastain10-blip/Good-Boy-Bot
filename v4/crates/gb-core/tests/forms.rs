@@ -35,7 +35,7 @@ fn commands_open_their_popup_and_run_with_the_answers() {
     // /pet adopt with nothing filled in: a popup with the pets as a dropdown and the name box
     let out = run(&bot, "pet", Some("adopt"));
     let Action::Form { id, title, fields } = &out[0] else { panic!("{out:?}") };
-    assert_eq!(title, "/pet adopt");
+    assert_eq!(title, "/money pet adopt");
     assert_eq!(fields.iter().map(|f| (f.label.as_str(), f.required)).collect::<Vec<_>>(), vec![("Kind", true), ("Name", false)]);
     assert!(matches!(&fields[0].kind, FieldKind::Select(list) if list.len() == 8 && list[0] == ("🐶 Puppy (2,000)".to_string(), "puppy".to_string())));
     // something missing: Good Boy 3's wording and a Try again button
@@ -54,7 +54,10 @@ fn commands_open_their_popup_and_run_with_the_answers() {
 #[test]
 fn whole_numbers_are_checked_like_good_boy_3() {
     let (_t, bot) = bot();
-    let out = run(&bot, "fun", Some("dice"));
+    // /fun dice runs straight away (its boxes are optional and sit in the command bar); its popup still checks numbers
+    assert!(matches!(run(&bot, "fun", Some("dice"))[0], Action::Reply { .. }), "an optional-only command runs without a popup");
+    let spec = gb_core::bot::commands().find(|c| c.name == "fun").unwrap();
+    let out = vec![gb_core::forms::popup(spec, Some("dice"), &kai().id, 0, "-")];
     let Action::Form { id, fields, .. } = &out[0] else { panic!() };
     assert_eq!(fields[0].placeholder.as_deref(), Some("1 to 10"));
     assert!(said(&submit(&bot, &kai(), id, &[("count", "2.5")], vec![])[0]).contains("**Count** must be a whole number."));

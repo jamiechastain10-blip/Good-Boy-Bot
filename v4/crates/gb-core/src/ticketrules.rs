@@ -73,10 +73,30 @@ fn f(id: &str, kind: FieldKind, long: bool, label: &str, desc: Option<&str>, req
 pub fn files_field() -> Field {
     f("files", FieldKind::Files { most: 10 }, false, "Screenshots or files (optional)", Some("Up to 10. Only you and staff can see them."), false, 0, None)
 }
+/// What members pick from when they report someone, unless the server wrote its own list.
+pub const REPORT_REASONS: &[&str] = &["Spam or scam links", "Harassment or bullying", "NSFW or gross content", "Hate speech", "Breaking another rule"];
+
 /// The popup a member sees for a category. Reports use Discord's member picker, with a box for people not in the server.
-pub fn questions_for(cat: &Category) -> Vec<Field> {
+pub fn questions_for(cat: &Category) -> Vec<Field> { questions_with(cat, &[]) }
+
+/// The popup for a category, with the server's report reasons as a pick list on reports (Discord allows five boxes:
+/// who, not in the server, the reason, what happened, files). A server's own questions replace the usual ones, and on
+/// a report their first question replaces "What happened?".
+pub fn questions_with(cat: &Category, reasons: &[String]) -> Vec<Field> {
     let text = FieldKind::Text;
-    if cat.custom {
+    if let (Some(report), false) = (cat.report, reasons.is_empty()) {
+        let mut reason = f("reason", FieldKind::Select(reasons.iter().take(25).map(|r| (r.chars().take(100).collect(), r.chars().take(100).collect())).collect()), false, "Reason", None, true, 0, Some("Pick the closest one"));
+        reason.hints = Vec::new();
+        let asked = cat.questions.first().map(|q| q.chars().take(45).collect::<String>()).unwrap_or_else(|| "What happened?".into());
+        return vec![
+            f("who", FieldKind::User { most: 1 }, false, "Who is it about?", Some(if report == "required" { "Search the member list by name. Not in the server? Use the next box." } else { "Search the member list, if you know who it is." }), false, 0, Some("Search members")),
+            f("outside", text.clone(), false, "Not in the server? Their name or ID", None, false, 60, Some("e.g. coolguy123 or their user ID")),
+            reason,
+            f("details", text, true, &asked, None, true, 1000, Some("Say what they did, where, and roughly when. Paste message links here too.")),
+            files_field(),
+        ];
+    }
+    if cat.custom || (cat.report.is_none() && !cat.questions.is_empty()) {
         let mut out: Vec<Field> = cat.questions.iter().take(4).enumerate().map(|(n, q)| f(&format!("q{n}"), text.clone(), n == 0, &q.chars().take(45).collect::<String>(), None, true, 1000, None)).collect();
         out.push(files_field());
         return out;

@@ -27,13 +27,13 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "welcomeLook", label: "Welcome message look: plain (words, with your picture if you added one) or card (one picture with the member's name on it)", kind: Kind::Select(&["plain", "card"]), default: Fallback::Str("plain") },
     Def { key: "welcomeCardTitle", label: "Welcome card: big words ({username} {server} {count})", kind: Kind::Text { max_len: 120 }, default: Fallback::Str("Welcome, {username}!") },
     Def { key: "welcomeCardLine", label: "Welcome card: smaller words", kind: Kind::Text { max_len: 160 }, default: Fallback::Str("You are member #{count} of {server}") },
-    Def { key: "welcomeCardAccent", label: "Welcome card: ring and bar colour", kind: Kind::Colour, default: Fallback::Str("#6b93ff") },
-    Def { key: "welcomeCardTheme", label: "Welcome card: colours behind your picture", kind: Kind::Select(THEME_IDS), default: Fallback::Str("midnight") },
+    Def { key: "welcomeCardAccent", label: "Welcome card: ring and bar color", kind: Kind::Colour, default: Fallback::Str("#6b93ff") },
+    Def { key: "welcomeCardTheme", label: "Welcome card: colors behind your picture", kind: Kind::Select(THEME_IDS), default: Fallback::Str("midnight") },
     Def { key: "goodbyeLook", label: "Goodbye message look: plain or card", kind: Kind::Select(&["plain", "card"]), default: Fallback::Str("plain") },
     Def { key: "goodbyeCardTitle", label: "Goodbye card: big words ({username} {server} {count})", kind: Kind::Text { max_len: 120 }, default: Fallback::Str("Goodbye, {username}") },
     Def { key: "goodbyeCardLine", label: "Goodbye card: smaller words", kind: Kind::Text { max_len: 160 }, default: Fallback::Str("We hope to see you again") },
-    Def { key: "goodbyeCardAccent", label: "Goodbye card: ring and bar colour", kind: Kind::Colour, default: Fallback::Str("#b07cff") },
-    Def { key: "goodbyeCardTheme", label: "Goodbye card: colours behind your picture", kind: Kind::Select(THEME_IDS), default: Fallback::Str("dark") },
+    Def { key: "goodbyeCardAccent", label: "Goodbye card: ring and bar color", kind: Kind::Colour, default: Fallback::Str("#b07cff") },
+    Def { key: "goodbyeCardTheme", label: "Goodbye card: colors behind your picture", kind: Kind::Select(THEME_IDS), default: Fallback::Str("dark") },
     Def { key: "welcomeImage", label: "Welcome picture (set with /greeting image)", kind: Kind::Text { max_len: 200 }, default: Fallback::Str("") },
     Def { key: "goodbyeImage", label: "Goodbye picture (set with /greeting image)", kind: Kind::Text { max_len: 200 }, default: Fallback::Str("") },
     Def { key: "verificationRole", label: "Role given after verifying", kind: Kind::Role, default: Fallback::None },
@@ -81,8 +81,8 @@ pub const COMMANDS: &[CommandSpec] = &[
         Sub { name: "reset", about: "Remove the panel", options: &[opt("confirm", "Required: yes, remove it", Takes::YesNo, false), opt("settings", "Also forget the roles and channel", Takes::YesNo, false)] },
     ] },
     CommandSpec { name: "profile", about: "Your personal name and color role", module: MODULE, options: &[], subs: &[
-        Sub { name: "setup", about: "Create your profile role", options: &[opt("name", "Name for your role", Takes::Text, false), opt("color", "Hex color, e.g. #FF69B4", Takes::Text, false), opt("colour", "Or pick a colour from a list", Takes::Choice(crate::colours::CHOICES), false)] },
-        Sub { name: "edit", about: "Change your profile role", options: &[opt("name", "New name", Takes::Text, false), opt("color", "New hex color", Takes::Text, false), opt("colour", "Or pick a new colour from a list", Takes::Choice(crate::colours::CHOICES), false)] },
+        Sub { name: "setup", about: "Create your profile role", options: &[opt("name", "Name for your role", Takes::Text, false), opt("color", "Hex color, e.g. #FF69B4", Takes::Text, false), opt("pick_color", "Or pick a color from a list", Takes::Choice(crate::colours::CHOICES), false)] },
+        Sub { name: "edit", about: "Change your profile role", options: &[opt("name", "New name", Takes::Text, false), opt("color", "New hex color", Takes::Text, false), opt("pick_color", "Or pick a new color from a list", Takes::Choice(crate::colours::CHOICES), false)] },
         Sub { name: "remove", about: "Delete your profile role", options: &[] },
         Sub { name: "view", about: "Look at a profile", options: &[opt("user", "Whose", Takes::Member, false)] },
     ] },
@@ -736,7 +736,7 @@ impl Members<'_> {
             return out;
         }
         let name = ev.args.get("name").map(|n| sanitize_name(n, 32));
-        let color = match crate::colours::typed_or_picked(ev.args.get("color").map(String::as_str), ev.args.get("colour").map(String::as_str)) {
+        let color = match crate::colours::typed_or_picked(ev.args.get("color").map(String::as_str), ev.args.get("pick_color").or(ev.args.get("colour")).map(String::as_str)) {
             None => None,
             Some(raw) => match normalize_hex(raw) { Some(c) => Some(c), None => return private("Colors look like `#FF69B4`.") },
         };
