@@ -201,7 +201,7 @@ mod tests {
         let b = std::fs::read(path).unwrap();
         let rate = u32::from_le_bytes(b[24..28].try_into().unwrap()) as f32;
         let data = &b[44..];
-        let peak = data.chunks_exact(2).map(|c| (i16::from_le_bytes([c[0], c[1]]) as f32 / 32767.0).abs()).fold(0.0, f32::max);
+        let peak = data.as_chunks::<2>().0.iter().map(|c| (i16::from_le_bytes(*c) as f32 / 32767.0).abs()).fold(0.0, f32::max);
         (data.len() as f32 / 4.0 / rate, peak)
     }
 
