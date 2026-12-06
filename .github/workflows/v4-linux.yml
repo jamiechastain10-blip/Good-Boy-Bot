@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: actions/cache@v4
         with:
           path: |
@@ -32,6 +34,11 @@ jobs:
             ~/.cargo/git
             v4/target
           key: linux-${{ matrix.arch }}-${{ hashFiles('v4/Cargo.lock') }}
+      # the linter must stay at zero warnings: any new warning fails the build
+      - name: Lint
+        if: matrix.arch == 'x86_64'
+        working-directory: v4
+        run: cargo clippy --workspace --exclude gb-launcher --all-targets --locked -- -D warnings
       - name: Test the hosting parts (secrets, the web dashboard, access)
         working-directory: v4
         run: cargo test --release -p gb-host -p gb-cli
