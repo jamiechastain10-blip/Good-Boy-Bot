@@ -2757,6 +2757,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
             }
             Event::GuildUpdate(g) => {
                 link.bot.directory.set_guild_facts(&g.id.to_string(), gb_core::bot::GuildFacts { boosts: g.premium_subscription_count.unwrap_or(0), tier: u8::from(g.premium_tier), icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)) });
+                if let Some(v) = &g.vanity_url_code { link.bot.directory.add_own_invite(&g.id.to_string(), v); }
             }
             Event::GuildCreate(g) => {
                 if let twilight_model::gateway::payload::incoming::GuildCreate::Available(guild) = *g {
@@ -2770,9 +2771,15 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                         tokio::spawn(async move { clear_old_server_commands(&link.http, link.app, id).await; });
                     }
                     // the invites as they are now, so the first join can be told apart
-                    if link.bot.tracks_invites(&gid) {
-                        let (link, id) = (link.clone(), guild.id);
-                        tokio::spawn(async move { if let Some(list) = link.read_invites(id).await { link.invites.lock().unwrap_or_else(|p| p.into_inner()).insert(id.get(), list); } });
+                    // (also so the invite filter lets the server's own invites and vanity link through)
+                    {
+                        let (link, id, vanity, track) = (link.clone(), guild.id, guild.vanity_url_code.clone(), link.bot.tracks_invites(&gid));
+                        tokio::spawn(async move {
+                            let list = link.read_invites(id).await;
+                            let codes = list.as_ref().map(|l| l.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+                            link.bot.directory.set_own_invites(&id.to_string(), codes.into_iter().chain(vanity));
+                            if let (true, Some(list)) = (track, list) { link.invites.lock().unwrap_or_else(|p| p.into_inner()).insert(id.get(), list); }
+                        });
                     }
                     link.bot.directory.set_channels(&gid, guild.channels.iter().map(named).collect());
                     if let Some(n) = guild.member_count { link.bot.directory.set_members(&gid, n); }
@@ -2889,6 +2896,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 if !now.is_empty() { link.bot.eid_presence(&guild.to_string(), &who.id, &now, &platforms, at); }
             }
             Event::InviteCreate(inv) => {
+                link.bot.directory.add_own_invite(&inv.guild_id.to_string(), &inv.code);
                 let mut all = link.invites.lock().unwrap_or_else(|p| p.into_inner());
                 all.entry(inv.guild_id.get()).or_default().insert(inv.code.clone(), (inv.uses.into(), inv.inviter.as_ref().map(|u| u.id.to_string()), inv.max_uses));
             }
