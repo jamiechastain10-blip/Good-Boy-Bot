@@ -608,6 +608,26 @@ fn automod_in_a_server() {
     assert!(text(&run(&bot, cmd(&admin, "automod", Some("exempt"), None, &[("what", "add"), ("rule", "words"), ("channel", CH)], NOW))[0]).contains("Now ignoring <#800000000000000001> for **Word filter**"));
     assert!(say(&kai, "meanie", NOW).is_empty());
 
+    // invites only: self-promo goes and times out, ordinary links, the server's own invites and partners stay
+    let t = text(&run(&bot, cmd(&admin, "automod", Some("rule"), None, &[("rule", "invites"), ("enabled", "true"), ("action", "delete-timeout")], NOW))[0]);
+    assert!(t.contains("**Server invites only (other links are fine)** is now on · delete + timeout"), "{t}");
+    bot.directory.set_own_invites(G, vec!["OurServer".to_string()]);
+    bot.settings.set(G, "moderation", "allowedInvites", &json!(["https://discord.gg/partner1"])).unwrap();
+    let promo = say(&kai, "join my server discord.gg/coolserver", NOW + 1_000);
+    assert!(matches!(&promo[0], Action::Delete { .. }) && promo.iter().any(|a| matches!(a, Action::Timeout { .. })), "{promo:?}");
+    assert!(promo.iter().any(|a| matches!(a, Action::Flash { .. }) && text_of_flash(a).contains("invites to other servers")));
+    assert!(say(&kai, "look https://youtube.com/watch?v=1", NOW + 2_000).is_empty());
+    assert!(say(&kai, "invite friends: https://discord.gg/ourserver", NOW + 3_000).is_empty());
+    assert!(say(&kai, "our partner discord.com/invite/partner1", NOW + 4_000).is_empty());
+    bot.directory.add_own_invite(G, "fresh");
+    assert!(say(&kai, "discord.gg/fresh", NOW + 5_000).is_empty());
+    // the full link filter also lets the server's own invite through, but not other links
+    run(&bot, cmd(&admin, "automod", Some("rule"), None, &[("rule", "links"), ("enabled", "true")], NOW));
+    assert!(say(&kai, "https://discord.gg/ourserver", NOW + 6_000).is_empty());
+    assert!(!say(&kai, "https://discord.gg/ourserver and https://example.com", NOW + 7_000).is_empty());
+    run(&bot, cmd(&admin, "automod", Some("rule"), None, &[("rule", "links"), ("enabled", "false")], NOW));
+    run(&bot, cmd(&admin, "automod", Some("rule"), None, &[("rule", "invites"), ("enabled", "false")], NOW));
+
     // spam: the fifth message in six seconds removes the burst and warns (the server default)
     run(&bot, cmd(&admin, "automod", Some("rule"), None, &[("rule", "spam"), ("enabled", "true")], NOW));
     for k in 0..4 { assert!(say(&kai, &format!("msg {k}"), NOW + 10_000 + k * 500).is_empty()); }

@@ -63,6 +63,8 @@ pub struct Directory {
     licensed: std::sync::atomic::AtomicBool,
     supporter: std::sync::atomic::AtomicBool,
     me: std::sync::RwLock<Option<String>>,
+    /// Each server's own invite codes (and its vanity code), so the invite filter lets them through.
+    own_invites: std::sync::RwLock<std::collections::HashMap<String, std::collections::HashSet<String>>>,
     /// Each server's AFK voice channel (time there earns nothing).
     afk: std::sync::RwLock<std::collections::HashMap<String, String>>,
     /// Who in voice is muted or deafened, and who they are ("server:user"), for voice XP.
@@ -274,6 +276,17 @@ impl Directory {
     /// The bot's own user id, once connected.
     pub fn set_me(&self, id: &str) {
         *self.me.write().unwrap_or_else(|p| p.into_inner()) = Some(id.to_string());
+    }
+    /// The server's invites as Discord lists them (needs Manage Server), plus its vanity code.
+    pub fn set_own_invites(&self, guild: &str, codes: impl IntoIterator<Item = String>) {
+        self.own_invites.write().unwrap_or_else(|p| p.into_inner()).insert(guild.to_string(), codes.into_iter().map(|c| c.to_lowercase()).collect());
+    }
+    /// A new invite to the server.
+    pub fn add_own_invite(&self, guild: &str, code: &str) {
+        self.own_invites.write().unwrap_or_else(|p| p.into_inner()).entry(guild.to_string()).or_default().insert(code.to_lowercase());
+    }
+    pub fn is_own_invite(&self, guild: &str, code: &str) -> bool {
+        self.own_invites.read().unwrap_or_else(|p| p.into_inner()).get(guild).is_some_and(|s| s.contains(&code.to_lowercase()))
     }
     pub fn set_afk_channel(&self, guild: &str, channel: Option<String>) {
         let mut m = self.afk.write().unwrap_or_else(|p| p.into_inner());

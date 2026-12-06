@@ -2,7 +2,7 @@
 
 ## 4.1.5
 <!-- members -->
-commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server. tickets now start from one **Make a ticket** button with a menu, and if you get banned you can appeal right from the DM
+commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server. tickets now start from one **Make a ticket** button with a menu, and if you get banned you can appeal right from the DM. AutoMod can now block just invites to other servers (self-promo) while normal links stay fine
 <!-- /members -->
 
 **Commands are one pick away.** Groups are now real Discord commands with their parts listed under them: `/mod ban`, `/money pay`, `/games slots`, `/me birthday`, `/staff ticket close`, `/server features`. Typing any word in Discord's command bar (such as "ban" or "birthday") finds the part inside its group. Before, a group opened a dropdown, then the command opened a form, so most things took three steps. Old dropdowns already posted in channels still work.
@@ -18,6 +18,8 @@ commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/game
 **One "Make a ticket" button.** The ticket panel now has a single **Make a ticket** button. Pressing it shows a private menu of the kinds of ticket, and picking one opens its short form. Reports still let you search the member list, or type a name or user ID for someone who left the server, and now ask for a reason from a dropdown. Servers that liked a button for each kind can switch back.
 
 **Each server picks its own tickets.** `/staff ticket buttons` lets staff turn kinds of ticket off, rename them, change their emoji and color, put them in any order, write their own questions, add their own, set their own report reasons, and choose which buttons show inside tickets (Claim, Priority, Transcript). Panels already posted update by themselves. `/staff ticket type add` stays for application tickets.
+
+**Block self-promo without blocking links.** A new AutoMod rule, **Server invites only**, removes invites to other Discord servers and leaves ordinary links alone. Like every rule it can delete, delete and warn, or delete and time out, and staff or channels can be exempt (`/mod automod rule` or the dashboard's AutoMod page). Your server's own invites and vanity link always get through, on the full link filter too, and you can list partner servers' invites that are always allowed.
 
 **A friendlier `/help`.** It shows only what is turned on in your server, staff tools only to staff, and a menu that opens any section with what each command does.
 

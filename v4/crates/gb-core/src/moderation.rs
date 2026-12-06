@@ -77,6 +77,9 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "automodWords", label: "Word filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "bannedWords", label: "Banned words", kind: Kind::List, default: Fallback::None },
     Def { key: "automodLinks", label: "Link & invite filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "automodInvites", label: "Invite filter (only Discord server invites; other links are fine)", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "ownInvites", label: "Let this server's own invites through", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "allowedInvites", label: "Invites always allowed (invite links or codes, such as partner servers)", kind: Kind::List, default: Fallback::None },
     Def { key: "allowedDomains", label: "Allowed link domains", kind: Kind::List, default: Fallback::None },
     Def { key: "maxMentions", label: "Max mentions per message (0 = off)", kind: Kind::Number { min: 0, max: 50 }, default: Fallback::Int(6) },
     Def { key: "automodRepeat", label: "Repeated-message filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -91,6 +94,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "spamAction", label: "Spam (too many messages too fast): action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "wordsAction", label: "Word filter: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "linksAction", label: "Links and invites: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
+    Def { key: "invitesAction", label: "Server invites: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "mentionsAction", label: "Mass mentions: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "repeatAction", label: "Repeated messages: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "capsAction", label: "Too many capital letters: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
@@ -105,8 +109,8 @@ pub(crate) const PURGE: Perm = Perm { key: "moderation.purge", level: Level::Mod
 pub(crate) const HISTORY: Perm = Perm { key: "moderation.history", level: Level::Moderator(None) };
 pub(crate) const AUTOMOD: Perm = Perm { key: "moderation.automod", level: Level::Admin };
 const BYPASS: Perm = Perm { key: "moderation.bypass", level: Level::Moderator(None) };
-const RULE_CHOICES: &[(&str, &str)] = &[("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
-const EVERY_RULE: &[(&str, &str)] = &[("every rule", "all"), ("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
+const RULE_CHOICES: &[(&str, &str)] = &[("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Server invites only", "invites"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
+const EVERY_RULE: &[(&str, &str)] = &[("every rule", "all"), ("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Server invites only", "invites"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
 const ADD_REMOVE_LIST: &[(&str, &str)] = &[("add", "add"), ("remove", "remove"), ("list", "list")];
 
 const USER: Opt = Opt { name: "user", about: "The user", takes: Takes::Member, required: true };
@@ -667,9 +671,13 @@ impl Mod<'_> {
         if !text.is_empty() && live("words") && am::banned_word(text, &self.settings.list(self.guild, MODULE, "bannedWords")).is_some() {
             return caught("words", "word filter", "that word is not allowed here.");
         }
-        if !text.is_empty() && live("links") {
-            match am::blocked_link(text, &self.settings.list(self.guild, MODULE, "allowedDomains")).as_deref() {
-                Some("a server invite") => return caught("links", "invite filter", "invites aren't allowed here."),
+        if !text.is_empty() && (live("links") || live("invites")) {
+            let allowed: Vec<String> = self.settings.list(self.guild, MODULE, "allowedInvites").iter().map(|i| am::invite_code(i).unwrap_or(i.trim()).to_lowercase()).collect();
+            let own = self.settings.bool(self.guild, MODULE, "ownInvites");
+            let fine = |code: &str| allowed.iter().any(|a| a == &code.to_lowercase()) || (own && self.dir.is_own_invite(self.guild, code));
+            let found = if !live("links") { am::invite_codes(text).iter().any(|c| !fine(c)).then(|| "a server invite".to_string()) } else { am::blocked_link_except(text, &self.settings.list(self.guild, MODULE, "allowedDomains"), &fine) };
+            match found.as_deref() {
+                Some("a server invite") => return caught(if live("links") { "links" } else { "invites" }, "invite filter", "invites to other servers aren't allowed here."),
                 Some(_) => return caught("links", "link filter", "links aren't allowed here."),
                 None => {}
             }
