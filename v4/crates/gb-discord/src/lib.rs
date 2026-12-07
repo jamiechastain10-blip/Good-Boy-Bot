@@ -2721,6 +2721,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         match event {
             Event::Ready(r) => {
                 link.bot.directory.set_me(&r.user.id.to_string());
+                link.bot.on_server_list(&r.guilds.iter().map(|g| g.id.to_string()).collect::<Vec<_>>());
                 if let Some(hub) = hub.clone() {
                     last_hub_update = now_ms();
                     let guilds: Vec<String> = r.guilds.iter().map(|g| g.id.to_string()).collect();
@@ -2755,6 +2756,8 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 let who = Member { id: m.user.id.to_string(), name: m.user.global_name.clone().unwrap_or_else(|| m.user.name.clone()), avatar: None, roles, bot: m.user.bot, perms: 0, joined_at: None };
                 for action in link.bot.on_member(&m.guild_id.to_string(), &who, false) { link.spawn(m.guild_id, action); }
             }
+            // `unavailable` is set when Discord has an outage; it is missing when the bot was removed or the server deleted
+            Event::GuildDelete(g) if g.unavailable != Some(true) => link.bot.on_left_server(&g.id.to_string()),
             Event::GuildUpdate(g) => {
                 link.bot.directory.set_guild_facts(&g.id.to_string(), gb_core::bot::GuildFacts { boosts: g.premium_subscription_count.unwrap_or(0), tier: u8::from(g.premium_tier), icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)) });
                 if let Some(v) = &g.vanity_url_code { link.bot.directory.add_own_invite(&g.id.to_string(), v); }
