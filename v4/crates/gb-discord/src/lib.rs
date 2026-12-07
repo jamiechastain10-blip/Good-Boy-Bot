@@ -85,7 +85,7 @@ fn discord_description(value: &str, fallback: &str) -> String {
 }
 fn option_json(o: &Opt) -> serde_json::Value {
     // Discord's option types: 3 = text, 4 = a whole number, 6 = a member picker, 7 = a channel picker, 8 = a role picker
-    let mut v = json!({ "name": o.name, "description": o.about, "required": o.required });
+    let mut v = json!({ "name": o.name, "description": discord_description(o.about, o.name), "required": o.required });
     match o.takes {
         Takes::Member => v["type"] = json!(6),
         Takes::Text => v["type"] = json!(3),
@@ -103,30 +103,31 @@ fn option_json(o: &Opt) -> serde_json::Value {
 /// Good Boy 3's right-click commands on a member: Warn member (moderation), View wallet and Pay member (economy).
 pub const USER_COMMANDS: &[&str] = &["View wallet", "Pay member", "Warn member", "Message stats"];
 /// Good Boy 3's right-click commands on a message.
-pub const MESSAGE_COMMANDS: &[&str] = &["Translate", "Quote Image", "Quote Image (Color)", "Report message"];
+/// Quote Image always makes the color quote (the black and white one is gone).
+pub const MESSAGE_COMMANDS: &[&str] = &["Translate", "Quote Image", "Report message"];
 pub fn commands() -> Vec<Command> {
     gb_core::folds::menu()
         .iter()
         .map(|c| {
             // Discord wants the boxes that must be filled in listed before the optional ones
             let ordered = |list: &[Opt]| list.iter().filter(|o| o.required).chain(list.iter().filter(|o| !o.required)).map(option_json).collect::<Vec<_>>();
-            // every command is a popup (as in Good Boy 3): Discord gets the commands without their typed boxes, so
-            // the command bar never asks for text; the popup built from the boxes opens when the command runs.
-            // A command that opens its own popup is registered the same way.
-            let _ = ordered;
+            // boxes that must be filled in are asked in a popup when the command runs (as in Good Boy 3), so Discord only
+            // gets a command's boxes when they are all optional (the core leaves the others out of its list): `/rank`
+            // runs straight away and can name a member right there. Parts stay real sub-commands, so `/mod ban` and
+            // `/server backup create` are found by typing `ban` or `backup` in Discord's command bar.
             let options: Vec<serde_json::Value> = if c.subs.is_empty() {
-                Vec::new()
+                ordered(c.options)
             } else {
-                // a part named "group part" (such as "type add") goes inside its group (type 2), in the order listed
+                // a part named "group part" (such as "type add" or "backup create") goes inside its group (type 2), in the order listed
                 let mut out: Vec<serde_json::Value> = Vec::new();
                 for s in c.subs {
                     match s.name.split_once(' ') {
-                        None => out.push(json!({ "type": 1, "name": s.name, "description": discord_description(s.about, &format!("Run {}", s.name)), "options": [] })),
+                        None => out.push(json!({ "type": 1, "name": s.name, "description": discord_description(s.about, &format!("Run {}", s.name)), "options": ordered(s.options) })),
                         Some((group, part)) => {
-                            let leaf = json!({ "type": 1, "name": part, "description": discord_description(s.about, &format!("Run {}", part)), "options": [] });
+                            let leaf = json!({ "type": 1, "name": part, "description": discord_description(s.about, &format!("Run {}", part)), "options": ordered(s.options) });
                             match out.iter_mut().find(|o| o["type"] == 2 && o["name"] == group) {
                                 Some(g) => g["options"].as_array_mut().unwrap().push(leaf),
-                                None => out.push(json!({ "type": 2, "name": group, "description": discord_description(gb_core::bot::group_about(c.name, group), "More options"), "options": [leaf] })),
+                                None => out.push(json!({ "type": 2, "name": group, "description": discord_description(gb_core::folds::part_group_about(c.name, group), "More options"), "options": [leaf] })),
                             }
                         }
                     }
@@ -1784,7 +1785,35 @@ impl Link {
         self.touch_private(i);
         // the 1-5 star buttons in a member's DM after their ticket was closed: rate:<server>:<ticket>:<stars>
         if i.guild_id.is_none() {
+            // the Appeal popup sent from a warning's DM: it runs /appeal for that server
+            if let (Some(InteractionData::ModalSubmit(form)), Some(user)) = (&i.data, i.user.as_ref()) {
+                let Some((g, case)) = form.custom_id.strip_prefix(gb_core::moderation::APPEAL_DM).and_then(|r| r.split_once(':')) else { return };
+                let Ok(gid) = g.parse::<Id<GuildMarker>>() else { return };
+                use twilight_model::application::interaction::modal::ModalInteractionComponent as C;
+                fn find(list: &[C]) -> Option<String> {
+                    list.iter().find_map(|c| match c { C::ActionRow(r) => find(&r.components), C::Label(l) => find(std::slice::from_ref(&*l.component)), C::TextInput(t) if t.custom_id == "why" => Some(t.value.clone()), _ => None })
+                }
+                let why = find(&form.components).unwrap_or_default();
+                let me = member_from(user, None, gid);
+                let mut args = std::collections::BTreeMap::new();
+                args.insert("case".to_string(), case.to_string());
+                args.insert("why".to_string(), why);
+                let ev = CommandEvent { guild: g.to_string(), member: me, name: "appeal".into(), args, at_ms: now_ms(), from_form: true, ..Default::default() };
+                let mut actions = {
+                    let names = self.names.lock().unwrap_or_else(|p| p.into_inner());
+                    self.bot.on_command(&ev, &|id| id.parse::<u64>().ok().and_then(|u| names.0.get(&(gid.get(), u)).cloned()), &mut |lo, hi| fastrand::i64(lo..=hi.max(lo)))
+                };
+                let first = if actions.is_empty() { None } else { Some(actions.remove(0)) };
+                let said = match first { Some(Action::Reply { card }) => card.lines.join("\n"), _ => "📨 Sent to staff.".to_string() };
+                self.answer(i, &Card::new(gb_core::Area::Moderation).line(said), false).await;
+                for a in actions { self.spawn(gid, a); }
+                return;
+            }
             let (Some(InteractionData::MessageComponent(press)), Some(user)) = (&i.data, i.user.as_ref()) else { return };
+            if press.custom_id.starts_with(gb_core::moderation::APPEAL_DM) {
+                let field = gb_core::Field { id: "why".into(), label: "Why should it be taken back?".into(), long: true, required: true, max: 800, ..Default::default() };
+                return self.answer_form(i, &press.custom_id, "Appeal", &[field]).await;
+            }
             // modmail: the server picked for a DM
             if press.custom_id == "mmpick" {
                 let pending = self.mm_pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&user.id.get());
@@ -2728,6 +2757,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
             }
             Event::GuildUpdate(g) => {
                 link.bot.directory.set_guild_facts(&g.id.to_string(), gb_core::bot::GuildFacts { boosts: g.premium_subscription_count.unwrap_or(0), tier: u8::from(g.premium_tier), icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)) });
+                if let Some(v) = &g.vanity_url_code { link.bot.directory.add_own_invite(&g.id.to_string(), v); }
             }
             Event::GuildCreate(g) => {
                 if let twilight_model::gateway::payload::incoming::GuildCreate::Available(guild) = *g {
@@ -2741,9 +2771,15 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                         tokio::spawn(async move { clear_old_server_commands(&link.http, link.app, id).await; });
                     }
                     // the invites as they are now, so the first join can be told apart
-                    if link.bot.tracks_invites(&gid) {
-                        let (link, id) = (link.clone(), guild.id);
-                        tokio::spawn(async move { if let Some(list) = link.read_invites(id).await { link.invites.lock().unwrap_or_else(|p| p.into_inner()).insert(id.get(), list); } });
+                    // (also so the invite filter lets the server's own invites and vanity link through)
+                    {
+                        let (link, id, vanity, track) = (link.clone(), guild.id, guild.vanity_url_code.clone(), link.bot.tracks_invites(&gid));
+                        tokio::spawn(async move {
+                            let list = link.read_invites(id).await;
+                            let codes = list.as_ref().map(|l| l.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+                            link.bot.directory.set_own_invites(&id.to_string(), codes.into_iter().chain(vanity));
+                            if let (true, Some(list)) = (track, list) { link.invites.lock().unwrap_or_else(|p| p.into_inner()).insert(id.get(), list); }
+                        });
                     }
                     link.bot.directory.set_channels(&gid, guild.channels.iter().map(named).collect());
                     if let Some(n) = guild.member_count { link.bot.directory.set_members(&gid, n); }
@@ -2860,6 +2896,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 if !now.is_empty() { link.bot.eid_presence(&guild.to_string(), &who.id, &now, &platforms, at); }
             }
             Event::InviteCreate(inv) => {
+                link.bot.directory.add_own_invite(&inv.guild_id.to_string(), &inv.code);
                 let mut all = link.invites.lock().unwrap_or_else(|p| p.into_inner());
                 all.entry(inv.guild_id.get()).or_default().insert(inv.code.clone(), (inv.uses.into(), inv.inviter.as_ref().map(|u| u.id.to_string()), inv.max_uses));
             }
@@ -2967,7 +3004,7 @@ mod tests {
         let with_picture = Card::new(Area::Games).title("Kai reached level 12").line("Rank 4").picture(Some("https://cdn.discordapp.com/avatars/1/a.png".into())).bar(180, 1000, "XP to level 13").button("rank:1", "View rank", ButtonStyle::Plain);
         for card in [plain, with_picture.clone(), with_picture.clone().private()] {
             let parts = components(&card).unwrap();
-            assert!(matches!(parts.as_slice(), [Component::Container(_)]), "one coloured container");
+            assert!(matches!(parts.as_slice(), [Component::Container(_)]), "one colored container");
         }
         let Component::Container(c) = &components(&with_picture).unwrap()[0] else { unreachable!() };
         assert!(matches!(c.components[0], Component::Section(_)), "text with the picture beside it");
@@ -3080,25 +3117,38 @@ mod tests {
         assert_eq!(buttons, 14, "back, pause, skip, stop, add, start mine, quieter, louder, repeat, shuffle, queue, playlists, lyrics, media links");
         let _ = std::fs::remove_dir_all(dir);
     }
+    fn names_all(list: &[Command]) -> Vec<String> { list.iter().map(|c| c.name.clone()).collect() }
     #[test]
     fn the_commands_are_ones_discord_accepts() {
         let list = commands();
-        assert_eq!(list.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["rank", "leaderboard", "remind", "giveaway", "ticket", "achievements", "poll", "suggest", "starboard", "xp", "levels", "help", "migrate", "whatsnew", "about", "music", "time", "money", "games", "mod", "community", "roles", "me", "social", "voice", "server", "View wallet", "Pay member", "Warn member", "Message stats", "Translate", "Quote Image", "Quote Image (Color)", "Report message"]);
+        let names: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
+        for n in ["rank", "leaderboard", "balance", "daily", "help", "music", "mod", "money", "games", "staff", "server", "Warn member", "Translate", "Quote Image"] { assert!(names.contains(&n), "/{n} is missing: {names:?}"); }
         assert_eq!(list.iter().find(|c| c.name == "Warn member").map(|c| c.kind), Some(twilight_model::application::command::CommandType::User), "right-click a member > Apps > Warn member");
         assert_eq!(list.last().map(|c| c.kind), Some(twilight_model::application::command::CommandType::Message), "right-click a message > Apps > Translate");
-        assert!(list[0].options.is_empty(), "/rank's member box is asked in its popup");
-        // a group command has no parts to scroll: it opens a menu of what is inside
-        for group in ["money", "games", "mod", "community", "roles", "me", "social", "voice", "server"] {
-            let c = list.iter().find(|c| c.name == group).unwrap_or_else(|| panic!("/{group}"));
-            assert!(c.options.is_empty(), "/{group} opens a menu, it has no parts");
-        }
-        // no typed boxes reach Discord: every command opens its popup instead (as in Good Boy 3)
         use twilight_model::application::command::CommandOptionType as K;
-        let leaf = |o: &twilight_model::application::command::CommandOption| o.kind == K::SubCommand && o.options.as_ref().is_none_or(|x| x.is_empty());
-        assert!(list.iter().all(|c| c.options.iter().all(|o| leaf(o) || (o.kind == K::SubCommandGroup && o.options.as_ref().is_some_and(|x| x.iter().all(leaf))))));
-        // /ticket has its groups, as in Good Boy 3
-        let ticket = list.iter().find(|c| c.name == "ticket").unwrap();
-        assert!(ticket.options.iter().any(|o| o.name == "type" && o.kind == K::SubCommandGroup && o.options.as_ref().unwrap().iter().map(|x| x.name.as_str()).collect::<Vec<_>>() == ["add", "remove", "list"]));
+        // /rank and /help run straight away; their optional box is right there in the command bar
+        let rank = list.iter().find(|c| c.name == "rank").unwrap();
+        assert!(rank.options.len() == 1 && rank.options[0].kind == K::User && rank.options[0].required != Some(true));
+        // a group's parts are real sub-commands: /mod ban, /server backup create
+        let part = |c: &str, p: &str| list.iter().find(|x| x.name == c).and_then(|x| x.options.iter().find(|o| o.name == p).cloned());
+        assert_eq!(part("mod", "ban").map(|o| o.kind), Some(K::SubCommand));
+        let backup = part("staff", "backup").expect("/staff backup");
+        assert!(backup.kind == K::SubCommandGroup && backup.options.as_ref().unwrap().iter().any(|o| o.name == "create" && o.kind == K::SubCommand));
+        // a box that must be filled in never reaches Discord: it is asked in the command's popup (as in Good Boy 3)
+        fn no_required(o: &twilight_model::application::command::CommandOption) -> bool { o.required != Some(true) && o.options.as_deref().unwrap_or_default().iter().all(no_required) }
+        assert!(list.iter().all(|c| c.options.iter().all(no_required)));
+        // Discord refuses a command whose names, descriptions and choices add up to more than 8,000 characters
+        fn size(v: &serde_json::Value) -> usize {
+            let own = ["name", "description"].iter().map(|k| v[k].as_str().map_or(0, |s| s.chars().count())).sum::<usize>();
+            let choices = v["choices"].as_array().map_or(0, |l| l.iter().map(|c| c["name"].as_str().map_or(0, |s| s.chars().count()) + c["value"].as_str().map_or(0, |s| s.chars().count())).sum());
+            own + choices + v["options"].as_array().map_or(0, |l| l.iter().map(size).sum())
+        }
+        for c in &list { let n = size(&serde_json::to_value(c).unwrap()); assert!(n <= 8000, "/{} is {n} characters", c.name); }
+        // /staff ticket: its own groups are typed with a dash (Discord allows no third level)
+        let ticket = part("staff", "ticket").expect("/staff ticket");
+        let names: Vec<&str> = ticket.options.as_ref().unwrap().iter().map(|x| x.name.as_str()).collect();
+        assert!(names.contains(&"close") && names.contains(&"type-add") && names.contains(&"watch-add"), "{names:?}");
+        assert!(!names_all(&list).contains(&"Quote Image (Color)".to_string()), "one quote command, the color one");
         for c in &list {
             // Discord context-menu commands (user/message) require an empty description.
             if c.kind != twilight_model::application::command::CommandType::ChatInput {

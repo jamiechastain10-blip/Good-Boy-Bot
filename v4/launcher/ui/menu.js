@@ -35,12 +35,12 @@
       out.push('-', { heading: 'Look' });
       const pixel = app.look() === 'pixel';
       out.push({ label: pixel ? 'Classic look' : 'Pixel look', icon: 'image', run: () => app.setLook(pixel ? 'classic' : 'pixel') });
-      if (app.local() && !pixel) out.push({ label: app.dark() ? 'Light colours' : 'Dark colours', icon: app.dark() ? 'sun' : 'moon', run: () => app.setTheme(app.dark() ? 'light' : 'dark') });
+      if (app.local() && !pixel) out.push({ label: app.dark() ? 'Light colors' : 'Dark colors', icon: app.dark() ? 'sun' : 'moon', run: () => app.setTheme(app.dark() ? 'light' : 'dark') });
       if (app.paid()) {
-        if (app.local()) out.push({ label: 'My own colours', icon: 'palette', checked: app.coloursOn(), run: () => app.setColours(!app.coloursOn()) });
-        if (app.local()) out.push({ label: 'Change my colours…', icon: 'palette', run: () => app.colours() });
+        if (app.local()) out.push({ label: 'My own colors', icon: 'palette', checked: app.coloursOn(), run: () => app.setColours(!app.coloursOn()) });
+        if (app.local()) out.push({ label: 'Change my colors…', icon: 'palette', run: () => app.colours() });
       } else if (app.local()) {
-        out.push({ label: 'Own colours (Supporter)', icon: 'heart', run: () => app.colours() });
+        out.push({ label: 'Own colors (Supporter)', icon: 'heart', run: () => app.colours() });
       }
       return out;
     },

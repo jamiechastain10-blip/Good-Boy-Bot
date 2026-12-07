@@ -70,7 +70,7 @@ window.GBGuide = [
     ['note', 'These messages need the bot to see members join. On Discord\'s developer page open your application, then Bot, and switch on Server Members Intent, then restart the bot. Home tells you when it is off. Welcome pictures, the verification panel, profile roles and birthdays are not in this build yet.'],
   ] },
   { id: 'roles', title: 'Role menus', blocks: [
-    ['p', 'Let members pick their own roles: colours, pings, games and so on.'],
+    ['p', 'Let members pick their own roles: colors, pings, games and so on.'],
     ['list', ['/rolemenu create posts a menu in the channel with up to 10 roles, as buttons or a dropdown list. Members tap a role to add it and tap again to take it off.', 'Options: "only one" swaps roles instead of adding them; "max" limits how many one person can hold; "needs" makes the menu work only for members with a role; "hours" takes the roles away again after that long.', '/rolemenu limits changes those on a menu that is already posted; /rolemenu delete removes one. Both take the menu message\'s ID.', '/reactionrole add gives a role when someone reacts on a message with an emoji, and takes it away when they remove the reaction.', '/autorole add gives a role to everyone who joins (or to every bot that joins).']],
     ['note', 'For safety the bot never hands out a role with powerful permissions (such as Administrator, ban or delete messages), a role above its own, or a role at or above the highest role of the person setting it up. Drag Good Boy\'s role above the roles it should hand out. Menus from version 3 keep working; member counts on menus and game-activity roles are not in this build yet.'],
   ] },
@@ -161,7 +161,7 @@ window.GBGuide = [
       'Music: the player, search, playlists and the queue.',
       'Check-up: finds what would stop the bot working (token, data, modules, permissions, problems) in plain words.',
       'Logs: what the bot has just seen, live.',
-      'Settings: the token, colours, and how long private messages stay before they are taken down.']],
+      'Settings: the token, colors, and how long private messages stay before they are taken down.']],
     ['note', 'Pages that act in Discord (moderation, tickets, music, inactive scans and removals) need the bot to be running.'],
   ] },
   { id: 'build', title: 'What is in this version', blocks: [
@@ -175,24 +175,25 @@ window.GBGuide = [
   ] },
 ];
 
-// The commands folded into groups (`/mod` opens a menu with ban, kick and the rest). A test keeps this list in step
-// with the bot's own. The guide's text is shown with those commands named the way members reach them.
+// The commands grouped under one command (`/mod ban`, `/server backup create`). A test keeps this list in step with the
+// bot's own. The guide's text is shown with those commands named the way members type them.
 window.GBGroups = {
-  money: ['balance', 'daily', 'work', 'pay', 'top', 'shop', 'rob', 'pet', 'bank', 'treasury', 'exchange', 'economy-admin'],
-  games: ['slots', 'blackjack', 'coinflip', 'tower', 'wires', 'bingo', 'memory', 'hangman', 'trivia', 'pong', 'arcade', 'fun', 'fish', 'critters', 'counting'],
-  mod: ['warn', 'unwarn', 'timeout', 'untimeout', 'kick', 'ban', 'unban', 'purge', 'modhistory', 'strikes', 'note', 'watch', 'appeal', 'report', 'lockdown', 'altcheck', 'automod'],
-  community: ['stats', 'liveboard', 'serverstats', 'counter', 'xp', 'levels', 'rep'],
-  roles: ['rolemenu', 'reactionrole', 'autorole', 'gamerole'],
-  me: ['profile', 'introduce', 'birthday', 'afk', 'timezone', 'id', 'plural'],
+  money: ['pay', 'bank', 'work', 'shop', 'pet', 'rob', 'treasury', 'exchange'],
+  games: ['slots', 'blackjack', 'coinflip', 'tower', 'wires', 'bingo', 'memory', 'hangman', 'trivia', 'pong', 'fish', 'critters', 'fun'],
+  me: ['profile', 'introduce', 'birthday', 'afk', 'timezone', 'time', 'notifications', 'achievements', 'id', 'plural'],
   social: ['marry', 'family', 'rp', 'quote', 'party', 'highlight'],
-  voice: ['tts', 'room', 'voicehub'],
-  server: ['greeting', 'images', 'setup', 'verify', 'deadchat', 'announce', 'suggestion', 'starboard', 'feed', 'minecraft', 'webhook', 'notifications', 'backup', 'invites', 'logs', 'say', 'sticky', 'botnews', 'clips', 'tags', 'modules', 'module', 'channel', 'config', 'health'],
+  community: ['rep', 'stats', 'invites'],
+  voice: ['room', 'tts'],
+  mod: ['warn', 'unwarn', 'timeout', 'untimeout', 'kick', 'ban', 'unban', 'purge', 'modhistory', 'strikes', 'note', 'watch', 'lockdown', 'altcheck', 'automod'],
+  staff: ['giveaway', 'ticket', 'announce', 'say', 'sticky', 'suggestion', 'tags', 'arcade', 'economy-admin', 'backup', 'migrate'],
+  roles: ['rolemenu', 'reactionrole', 'autorole', 'gamerole'],
+  server: ['setup', 'features', 'config', 'channel', 'health', 'logs', 'botnews', 'verify', 'greeting', 'images', 'counting', 'deadchat', 'starboard', 'xp', 'levels', 'liveboard', 'counter', 'voicehub', 'feed', 'webhook', 'minecraft', 'clips'],
 };
 (function () {
   const group = {};
   for (const [g, members] of Object.entries(window.GBGroups)) for (const c of members) group[c] = g;
   const names = Object.keys(group).sort((a, b) => b.length - a.length);
   const re = new RegExp('(^|[^\\w/])/(' + names.join('|') + ')(?![\\w-])', 'g');
-  const fix = (t) => (typeof t === 'string' ? t.replace(re, (all, before, c) => `${before}/${group[c]} → ${c}`) : Array.isArray(t) ? t.map(fix) : t);
+  const fix = (t) => (typeof t === 'string' ? t.replace(re, (all, before, c) => `${before}/${group[c]} ${c}`) : Array.isArray(t) ? t.map(fix) : t);
   for (const topic of window.GBGuide) topic.blocks = topic.blocks.map(fix);
 })();

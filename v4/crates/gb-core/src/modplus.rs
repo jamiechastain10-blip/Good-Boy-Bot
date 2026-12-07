@@ -185,7 +185,7 @@ impl ModPlus<'_> {
         let hist = self.data().get(&format!("hist:{}", ev.member.id)).and_then(|v| v.as_array().cloned()).unwrap_or_default();
         let Some(case) = hist.iter().find(|e| e["id"].as_i64() == Some(case_id)) else { return private("You have no case with that number.") };
         let kind = case["type"].as_str().unwrap_or("");
-        if !matches!(kind, "warn" | "timeout" | "kick") { return private("Only a warning or a timeout can be appealed here. Bans are appealed where the server says."); }
+        if !matches!(kind, "warn" | "timeout" | "kick" | "ban") { return private("Only a warning, timeout, kick or ban can be appealed."); }
         if self.data().get(&format!("appealOpen:{case_id}")).is_some() { return private("That case already has an appeal waiting for staff."); }
         let last = self.data().get(&format!("appealLast:{}", ev.member.id)).and_then(|v| v.as_i64()).unwrap_or(0);
         if ev.at_ms - last < DAY { return private("You can send one appeal a day."); }
@@ -244,10 +244,15 @@ impl ModPlus<'_> {
                     self.data().set(&format!("hist:{user}"), &Value::Array(left));
                 }
                 Some("timeout") => out.push(Action::Timeout { user: user.clone(), until_ms: None, reason: format!("Appeal #{id} accepted"), case: 0 }),
+                // a ban taken back lifts the ban (and any timer on it); they can rejoin with an invite
+                Some("ban") => {
+                    self.data().delete(&format!("tempban:{user}"));
+                    out.push(Action::Unban { user: user.clone(), reason: format!("Appeal #{id} accepted"), case: 0 });
+                }
                 _ => {}
             }
             out.insert(0, Action::Update { card: self.appeal_card(id, &a, &case, Some(&format!("✅ Taken back by <@{}>{}", who, if need > 1 { format!(" and {} more", need - 1) } else { String::new() }))) });
-            out.push(Action::Dm { user, card: Card::new(Area::Moderation).line(format!("**{}**: your appeal for case #{case_id} was accepted. It was taken back.", short(&self.guild_name(), 60))), or_in: None });
+            out.push(Action::Dm { user, card: Card::new(Area::Moderation).line(format!("**{}**: your appeal for case #{case_id} was accepted. It was taken back.{}", short(&self.guild_name(), 60), if a["kind"] == "ban" { " You're unbanned and can join again with an invite." } else { "" })), or_in: None });
             return out;
         }
         if no >= need.max(1) && no > yes {

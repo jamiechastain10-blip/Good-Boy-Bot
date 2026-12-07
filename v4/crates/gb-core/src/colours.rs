@@ -46,7 +46,7 @@ pub fn name_of(hex: &str) -> Option<&'static str> {
 pub fn pick_field(id: &str, label: &str, current: Option<&str>, none: Option<&str>) -> Field {
     let mut options: Vec<(String, String)> = Vec::new();
     let keep = current.and_then(normalize);
-    if let Some(k) = &keep { options.push((format!("Keep my current colour ({})", name_of(k).unwrap_or(k)), "keep".into())); }
+    if let Some(k) = &keep { options.push((format!("Keep my current color ({})", name_of(k).unwrap_or(k)), "keep".into())); }
     if let Some(n) = none { options.push((n.to_string(), "none".into())); }
     let room = 25 - options.len();
     options.extend(PALETTE.iter().take(room).map(|(n, h, e)| (format!("{e} {n}"), h.to_string())));
@@ -56,7 +56,7 @@ pub fn pick_field(id: &str, label: &str, current: Option<&str>, none: Option<&st
 /// (or keep: the caller's saved colour stays, so it asks `kept`). Err when the typed code is not a colour.
 pub fn read(picked: Option<&str>, typed: Option<&str>) -> Result<Choice, String> {
     if let Some(t) = typed.map(str::trim).filter(|t| !t.is_empty()) {
-        return normalize(t).map(Choice::Colour).ok_or_else(|| format!("\"{t}\" isn't a colour. Use a code like #5865F2, or pick one from the list."));
+        return normalize(t).map(Choice::Colour).ok_or_else(|| format!("\"{t}\" isn't a color. Use a code like #5865F2, or pick one from the list."));
     }
     Ok(match picked.map(str::trim) {
         None | Some("") | Some("keep") => Choice::Keep,
@@ -88,10 +88,10 @@ mod tests {
     }
     #[test]
     fn the_dropdown_fits_discord_and_keeps_what_was_there() {
-        let f = pick_field("accent", "Main colour", Some("#123456"), Some("No colour"));
+        let f = pick_field("accent", "Main color", Some("#123456"), Some("No color"));
         let FieldKind::Select(o) = &f.kind else { panic!() };
         assert!(o.len() <= 25 && o[0].1 == "keep" && o[1].1 == "none" && f.value.as_deref() == Some("keep"));
-        let f = pick_field("accent", "Main colour", None, None);
+        let f = pick_field("accent", "Main color", None, None);
         assert_eq!(f.value.as_deref(), Some("#5865f2"));
         assert_eq!(read(Some("keep"), None), Ok(Choice::Keep));
         assert_eq!(read(Some("keep"), Some("#ABCDEF")), Ok(Choice::Colour("#abcdef".into())));

@@ -17,16 +17,15 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "animatedQuotes", label: "Animated quotes for members with an animated profile picture", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "quoteStyle", label: "Look of image quotes: classic, midnight, paper, sunset, forest, pixel, or custom (needs a licence)", kind: Kind::Select(&["classic", "midnight", "paper", "sunset", "forest", "pixel", "custom"]), default: Fallback::Str("classic") },
     Def { key: "pixelPictures", label: "Draw profile pictures as pixel art on rank cards and family trees (and on pixel quotes)", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "quoteColourBg", label: "Custom quote: background colour", kind: Kind::Colour, default: Fallback::Str("#101820") },
-    Def { key: "quoteColourText", label: "Custom quote: text colour", kind: Kind::Colour, default: Fallback::Str("#ffffff") },
-    Def { key: "quoteColourAccent", label: "Custom quote: accent colour", kind: Kind::Colour, default: Fallback::Str("#ff7a59") },
+    Def { key: "quoteColourBg", label: "Custom quote: background color", kind: Kind::Colour, default: Fallback::Str("#101820") },
+    Def { key: "quoteColourText", label: "Custom quote: text color", kind: Kind::Colour, default: Fallback::Str("#ffffff") },
+    Def { key: "quoteColourAccent", label: "Custom quote: accent color", kind: Kind::Colour, default: Fallback::Str("#ff7a59") },
     Def { key: "quoteFont", label: "Custom quote: font (sans, serif or mono)", kind: Kind::Select(&["sans", "serif", "mono"]), default: Fallback::Str("sans") },
     Def { key: "selfQuotes", label: "Let members quote their own messages (off = only other people's)", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "quoteChannel", label: "Channel where image quotes are posted", kind: Kind::Channel, default: Fallback::None },
 ];
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "quote", about: "Turn a message into an image quote", module: MODULE, options: &[
     Opt { name: "message", about: "Message link (Copy Message Link) or ID from this channel", takes: Takes::Text, required: true },
-    Opt { name: "style", about: "Look", takes: Takes::Choice(&[("black & white", "bw"), ("color", "color")]), required: false },
 ], subs: &[] }];
 
 /// What the Discord layer does for a quote.
@@ -106,7 +105,8 @@ pub fn command(db: &Db, settings: &Settings, ev: &CommandEvent, reads_messages: 
         m.insert(ev.member.id.clone(), ev.at_ms);
         if m.len() > 10_000 { let now = ev.at_ms; m.retain(|_, t| now - *t < 60_000); }
     }
-    let color = if right_click { ev.name.ends_with("(Color)") } else { ev.args.get("style").map(String::as_str) == Some("color") };
+    // every quote is the color one now (the black and white look is gone; old right-click entries make color too)
+    let color = true;
     let post_in = settings.text(&ev.guild, MODULE, "quoteChannel").filter(|c| !c.is_empty() && *c != ev.place.channel);
     let custom_text = |k: &str| settings.text(&ev.guild, MODULE, k).unwrap_or_default();
     let chosen = settings.text(&ev.guild, MODULE, "quoteStyle").unwrap_or_default();

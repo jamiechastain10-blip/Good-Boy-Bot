@@ -19,8 +19,8 @@ pub static SETTINGS: &[Def] = &[
 ];
 const MESSAGE: Opt = Opt { name: "message", about: "The text", takes: Takes::Text, required: true };
 const TITLE: Opt = Opt { name: "title", about: "Optional: put it in a box with this title", takes: Takes::Text, required: false };
-const COLOR: Opt = Opt { name: "color", about: "Optional: box colour as a code, like #5865F2", takes: Takes::Text, required: false };
-const COLOUR: Opt = Opt { name: "colour", about: "Or pick a box colour from a list", takes: Takes::Choice(crate::colours::CHOICES), required: false };
+const COLOR: Opt = Opt { name: "color", about: "Optional: box color as a code, like #5865F2", takes: Takes::Text, required: false };
+const COLOUR: Opt = Opt { name: "pick_color", about: "Or pick a box color from a list", takes: Takes::Choice(crate::colours::CHOICES), required: false };
 const IMAGE: Opt = Opt { name: "image", about: "Optional: a picture link (https://...)", takes: Takes::Text, required: false };
 const CHANNEL: Opt = Opt { name: "channel", about: "Which channel (empty = here)", takes: Takes::Channel, required: false };
 pub const COMMANDS: &[CommandSpec] = &[
@@ -49,7 +49,7 @@ pub fn build(text: &str, title: Option<&str>, color: Option<&str>, image: Option
         None => None,
         Some(c) => {
             let h = c.trim().trim_start_matches('#');
-            if h.len() != 6 || !h.bytes().all(|b| b.is_ascii_hexdigit()) { return Err("The colour must be a hex code like #5865F2.".into()); }
+            if h.len() != 6 || !h.bytes().all(|b| b.is_ascii_hexdigit()) { return Err("The color must be a hex code like #5865F2.".into()); }
             Some(u32::from_str_radix(h, 16).unwrap_or(0))
         }
     };
@@ -86,7 +86,7 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
     if !perms::allowed(db, &ev.guild, &ev.member, POST) { return private(format!("You don't have permission for that (`{}`).", POST.key)); }
     let arg = |k: &str| ev.args.get(k).map(String::as_str).filter(|v| !v.trim().is_empty());
     // a typed code wins over one picked from the list
-    let colour = || crate::colours::typed_or_picked(arg("color"), arg("colour"));
+    let colour = || crate::colours::typed_or_picked(arg("color"), arg("pick_color").or(arg("colour")));
     let d = Data { db, guild: &ev.guild, module: MODULE };
     match (ev.name.as_str(), ev.sub.as_deref().unwrap_or("")) {
         ("say", "send") => {
