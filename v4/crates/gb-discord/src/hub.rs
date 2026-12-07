@@ -139,7 +139,7 @@ pub fn sign_with_hub_key(data: &Path, text: &[u8]) -> Option<String> {
 }
 
 fn hex_prefix(value: &str) -> Vec<u8> {
-    value.as_bytes().chunks_exact(2).map(|pair| {
+    value.as_bytes().as_chunks::<2>().0.iter().map(|pair| {
         let digit = |b: u8| if b.is_ascii_digit() { b - b'0' } else { b.to_ascii_lowercase() - b'a' + 10 };
         digit(pair[0]) * 16 + digit(pair[1])
     }).collect()
