@@ -462,10 +462,11 @@ impl Web {
         let uname = user["global_name"].as_str().or_else(|| user["username"].as_str()).unwrap_or("someone").to_string();
         let managed: Vec<String> = base.as_ref().map(|s| s.guilds.clone()).unwrap_or_default();
         let staff = if base.as_ref().is_some_and(|s| s.owner) { Vec::new() } else { self.staff_guilds(&uid, guilds, &managed).await };
-        let Some(mut session) = base.or_else(|| (!staff.is_empty()).then(|| Session { user: uid, name: uname, owner: false, guilds: Vec::new(), staff: Vec::new(), expires: 0 })) else {
+        let Some(mut session) = base.or_else(|| (!staff.is_empty()).then(|| Session { user: uid, name: uname, owner: false, guilds: Vec::new(), staff: Vec::new(), expires: 0, role: String::new() })) else {
             return Err("This dashboard is for the person who runs the bot, for people with Manage Server in a server the bot is in, and for the ticket staff of those servers.".into());
         };
         session.staff = staff;
+        self.access.note(&session.user, &session.name, session.role_name(), "sign_in", None, true, "relay");
         Ok(cookie(&self.sign_in(session), SESSION_DAYS * 86_400, &self.address))
     }
     /// The servers where this person holds the tickets staff role without managing the server. The bot asks Discord for
