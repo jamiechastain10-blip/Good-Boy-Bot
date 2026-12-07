@@ -16,6 +16,8 @@ use std::sync::Mutex;
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "moderation";
+/// The Appeal button on a warning sent by DM: `appealdm:<server>:<case>`.
+pub const APPEAL_DM: &str = "appealdm:";
 pub static SETTINGS: &[Def] = &[
     Def { key: "logChannel", label: "Mod log channel", kind: Kind::Channel, default: Fallback::None },
     Def { key: "raidProtection", label: "Raid protection", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -34,6 +36,22 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "dmOnAction", label: "DM users when action is taken", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "logMessages", label: "Log message edits & deletes", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "serverLogChannel", label: "Server log channel for joins, roles, nicknames, voice (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToWarns", label: "Warnings (with a copy of what the member was told) go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToTimeouts", label: "Timeouts go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToKicks", label: "Kicks go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToBans", label: "Bans and unbans go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToAutomod", label: "AutoMod catches go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToDeletes", label: "Deleted messages go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToEdits", label: "Edited messages go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToPurges", label: "Purges go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToAlerts", label: "Staff alerts (watch list, ban evasion, approvals, leavers) go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToLockdown", label: "Lockdowns go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToShield", label: "Raid and anti-nuke alerts go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToEconomy", label: "Economy resets go to (empty = the mod log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToJoins", label: "Joins and leaves go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToRoles", label: "Role changes go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToNicknames", label: "Nickname changes go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "logToVoice", label: "Voice joins, leaves and moves go to (empty = the server log)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "logJoins", label: "Log members joining and leaving", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "logRoles", label: "Log role changes", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "logNicknames", label: "Log nickname changes", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -59,6 +77,9 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "automodWords", label: "Word filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "bannedWords", label: "Banned words", kind: Kind::List, default: Fallback::None },
     Def { key: "automodLinks", label: "Link & invite filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "automodInvites", label: "Invite filter (only Discord server invites; other links are fine)", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "ownInvites", label: "Let this server's own invites through", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "allowedInvites", label: "Invites always allowed (invite links or codes, such as partner servers)", kind: Kind::List, default: Fallback::None },
     Def { key: "allowedDomains", label: "Allowed link domains", kind: Kind::List, default: Fallback::None },
     Def { key: "maxMentions", label: "Max mentions per message (0 = off)", kind: Kind::Number { min: 0, max: 50 }, default: Fallback::Int(6) },
     Def { key: "automodRepeat", label: "Repeated-message filter", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -73,6 +94,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "spamAction", label: "Spam (too many messages too fast): action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "wordsAction", label: "Word filter: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "linksAction", label: "Links and invites: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
+    Def { key: "invitesAction", label: "Server invites: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "mentionsAction", label: "Mass mentions: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "repeatAction", label: "Repeated messages: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
     Def { key: "capsAction", label: "Too many capital letters: action", kind: Kind::Select(ACTIONS), default: Fallback::Str("default") },
@@ -87,8 +109,8 @@ pub(crate) const PURGE: Perm = Perm { key: "moderation.purge", level: Level::Mod
 pub(crate) const HISTORY: Perm = Perm { key: "moderation.history", level: Level::Moderator(None) };
 pub(crate) const AUTOMOD: Perm = Perm { key: "moderation.automod", level: Level::Admin };
 const BYPASS: Perm = Perm { key: "moderation.bypass", level: Level::Moderator(None) };
-const RULE_CHOICES: &[(&str, &str)] = &[("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
-const EVERY_RULE: &[(&str, &str)] = &[("every rule", "all"), ("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
+const RULE_CHOICES: &[(&str, &str)] = &[("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Server invites only", "invites"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
+const EVERY_RULE: &[(&str, &str)] = &[("every rule", "all"), ("Scam and phishing links", "scams"), ("Spam (too many messages too fast)", "spam"), ("Word filter", "words"), ("Links and invites", "links"), ("Server invites only", "invites"), ("Mass mentions", "mentions"), ("Repeated messages", "repeat"), ("Too many capital letters", "caps"), ("Too many emoji", "emoji")];
 const ADD_REMOVE_LIST: &[(&str, &str)] = &[("add", "add"), ("remove", "remove"), ("list", "list")];
 
 const USER: Opt = Opt { name: "user", about: "The user", takes: Takes::Member, required: true };
@@ -302,14 +324,33 @@ impl Mod<'_> {
         card
     }
     /// The things that go with any case: a line in the mod log, and a DM to the member when the server wants that.
+    /// The exact copy of what the member was told is kept on the case and shown in the log, so staff can pull it
+    /// up later without searching.
     fn extras(&self, kind: &str, case: &Value, user: &Member, moderator: Option<&str>, told: &str) -> Vec<Action> {
         let mut out = Vec::new();
-        if self.settings.bool(self.guild, MODULE, "dmOnAction") && !told.is_empty() {
-            out.push(Action::Dm { user: user.id.clone(), card: Card::new(Area::Moderation).line(format!("**{}**: {told}", short(self.guild_name, 60))), or_in: None });
+        let mut case = case.clone();
+        if !told.is_empty() {
+            let dm = self.settings.bool(self.guild, MODULE, "dmOnAction");
+            let text = format!("**{}**: {told}", short(self.guild_name, 60));
+            if dm {
+                // a warning, timeout, kick or ban can be appealed straight from the DM (this is what /appeal did); the DM
+                // goes out before the ban, while the member still shares the server with the bot
+                let mut card = Card::new(Area::Moderation).line(text.clone());
+                if matches!(kind, "warn" | "timeout" | "kick" | "ban") {
+                    if let Some(id) = case["id"].as_i64() { card = card.button_with(format!("{APPEAL_DM}{}:{id}", self.guild), "Appeal", ButtonStyle::Plain, Some("📨".into())); }
+                }
+                out.push(Action::Dm { user: user.id.clone(), card, or_in: None });
+            }
+            case["told"] = json!(text);
+            case["dm"] = json!(dm);
+            self.set_case(&user.id, &case);
         }
-        if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel, card: self.case_card(kind, case, user, moderator), ping: Vec::new(), roles: Vec::new() });
+        let mut card = self.case_card(kind, &case, user, moderator);
+        if let Some(t) = case["told"].as_str() {
+            let quoted = t.lines().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n");
+            card = card.line(if case["dm"] == true { format!("**Exact message sent to them (DM)**\n{quoted}") } else { format!("**Not sent** (DMs to members are off). They would have been told:\n{quoted}") });
         }
+        out.extend(crate::logs::to_log(self.settings, self.guild, crate::logs::case_kind(kind), card));
         out
     }
 
@@ -630,9 +671,13 @@ impl Mod<'_> {
         if !text.is_empty() && live("words") && am::banned_word(text, &self.settings.list(self.guild, MODULE, "bannedWords")).is_some() {
             return caught("words", "word filter", "that word is not allowed here.");
         }
-        if !text.is_empty() && live("links") {
-            match am::blocked_link(text, &self.settings.list(self.guild, MODULE, "allowedDomains")).as_deref() {
-                Some("a server invite") => return caught("links", "invite filter", "invites aren't allowed here."),
+        if !text.is_empty() && (live("links") || live("invites")) {
+            let allowed: Vec<String> = self.settings.list(self.guild, MODULE, "allowedInvites").iter().map(|i| am::invite_code(i).unwrap_or(i.trim()).to_lowercase()).collect();
+            let own = self.settings.bool(self.guild, MODULE, "ownInvites");
+            let fine = |code: &str| allowed.iter().any(|a| a == &code.to_lowercase()) || (own && self.dir.is_own_invite(self.guild, code));
+            let found = if !live("links") { am::invite_codes(text).iter().any(|c| !fine(c)).then(|| "a server invite".to_string()) } else { am::blocked_link_except(text, &self.settings.list(self.guild, MODULE, "allowedDomains"), &fine) };
+            match found.as_deref() {
+                Some("a server invite") => return caught(if live("links") { "links" } else { "invites" }, "invite filter", "invites to other servers aren't allowed here."),
                 Some(_) => return caught("links", "link filter", "links aren't allowed here."),
                 None => {}
             }
@@ -698,9 +743,7 @@ impl Mod<'_> {
             let mins = self.num("automodTimeoutMinutes");
             let c = self.add_case("timeout", &ev.author, None, &reason, Some(in_words(mins * MINUTE)), ev.at_ms);
             case = c["id"].as_i64();
-            if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-                out.push(Action::Send { channel, card: self.case_card("timeout", &c, &ev.author, None), ping: Vec::new(), roles: Vec::new() });
-            }
+            out.extend(crate::logs::to_log(self.settings, self.guild, "timeouts", self.case_card("timeout", &c, &ev.author, None)));
             // Discord's limit is 28 days; a minute is kept spare
             out.push(Action::Timeout { user: ev.author.id.clone(), until_ms: Some(ev.at_ms + (mins * MINUTE).min(28 * DAY - MINUTE)), reason: reason.clone(), case: case.unwrap_or(0) });
         }
@@ -715,10 +758,8 @@ impl Mod<'_> {
         if self.on("dmOnAction") {
             out.push(Action::Dm { user: ev.author.id.clone(), card: Card::new(Area::Moderation).line(format!("**{}**: your message was removed by AutoMod ({}).", short(self.guild_name, 60), v.name)), or_in: None });
         }
-        if let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel") {
-            let case_note = case.map(|c| format!(" (case #{c})")).unwrap_or_default();
-            out.push(Action::Send { channel, card: Card::new(Area::Moderation).title("AutoMod").line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name)), ping: Vec::new(), roles: Vec::new() });
-        }
+        let case_note = case.map(|c| format!(" (case #{c})")).unwrap_or_default();
+        out.extend(crate::logs::to_log(self.settings, self.guild, "automod", Card::new(Area::Moderation).title("AutoMod").line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name))));
         out
     }
 
@@ -775,9 +816,7 @@ impl Mod<'_> {
     pub fn purged(&self, channel: &str, by: &str, from: Option<&str>, deleted: u64, stopped: bool, progress: bool) -> (String, Vec<Action>) {
         if progress { self.data().delete(&format!("purge:{by}")); }
         let mut out = Vec::new();
-        if let Some(log) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel: log, card: Card::new(Area::Moderation).title("Purge").line(format!("<@{by}> deleted **{deleted}** message(s) in <#{channel}>{}{}.", from.map(|u| format!(" from <@{u}>")).unwrap_or_default(), if stopped { " (stopped early)" } else { "" })), ping: Vec::new(), roles: Vec::new() });
-        }
+        out.extend(crate::logs::to_log(self.settings, self.guild, "purges", Card::new(Area::Moderation).title("Purge").line(format!("<@{by}> deleted **{deleted}** message(s) in <#{channel}>{}{}.", from.map(|u| format!(" from <@{u}>")).unwrap_or_default(), if stopped { " (stopped early)" } else { "" }))));
         let text = if progress { format!("{}: deleted {} message(s) in <#{channel}>.", if stopped { "⏹️ Stopped" } else { "✅ Done" }, crate::card::group(deleted as i64)) } else { format!("🧹 Deleted {deleted} message(s).") };
         (text, out)
     }
@@ -785,9 +824,7 @@ impl Mod<'_> {
     pub fn recreated(&self, old: &str, new: &str, name: &str, by: &str) -> Vec<Action> {
         let _ = self.db.get().replace_channel_id(self.guild, old, new);
         let mut out = vec![Action::Send { channel: new.into(), card: Card::new(Area::Moderation).line("🧹 This channel was cleared by a moderator."), ping: Vec::new(), roles: Vec::new() }];
-        if let Some(log) = self.settings.text(self.guild, MODULE, "logChannel") {
-            out.push(Action::Send { channel: log, card: Card::new(Area::Moderation).title("Purge all (channel recreated)").line(format!("<@{by}> recreated **#{name}**: every message removed.")), ping: Vec::new(), roles: Vec::new() });
-        }
+        out.extend(crate::logs::to_log(self.settings, self.guild, "purges", Card::new(Area::Moderation).title("Purge all (channel recreated)").line(format!("<@{by}> recreated **#{name}**: every message removed."))));
         out
     }
     pub fn automod_command(&self, ev: &CommandEvent) -> Vec<Action> {

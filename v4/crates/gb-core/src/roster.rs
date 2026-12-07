@@ -98,7 +98,7 @@ impl Roster<'_> {
             let _ = self.db.get().roster_how(self.guild, &m.id, how, c["modId"].as_str(), c["reason"].as_str(), now, 120_000);
         }
         if !fresh || flags.is_empty() || !self.settings.bool(self.guild, MODULE, "leaveAlerts") { return Vec::new(); }
-        let Some(channel) = self.settings.text(self.guild, MODULE, "logChannel").filter(|c| !c.is_empty()) else { return Vec::new() };
+        let Some(channel) = crate::logs::log_channel(self.settings, self.guild, "alerts") else { return Vec::new() };
         let card = Card::new(Area::Moderation).title("👋 A member left, and something stands out")
             .line(format!("**{}** (<@{}>)\n{}", name.replace(['*', '_', '`', '~', '|', '>', '@'], ""), m.id, flags.iter().map(|f| format!("• {f}")).collect::<Vec<_>>().join("\n")))
             .line("-# Leave records are kept for a while. See them in the launcher under Members > Leavers.");

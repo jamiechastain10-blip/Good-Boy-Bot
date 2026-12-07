@@ -25,7 +25,10 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "watchChannel", label: "Staff-only channel for watch-log flags (empty = the ticket log)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "maxOpenPerUser", label: "Max open tickets per member", kind: Kind::Number { min: 1, max: 10 }, default: Fallback::Int(2) },
     Def { key: "autoCloseHours", label: "Auto-close tickets after N hours without a message (0 = never)", kind: Kind::Number { min: 0, max: 720 }, default: Fallback::Int(0) },
-    Def { key: "hiddenCategories", label: "Ticket categories to switch off (ids: scam, safety, report, appeal, bot, access, partner, other)", kind: Kind::List, default: Fallback::None },
+    Def { key: "hiddenCategories", label: "Ticket buttons to switch off (ids: scam, safety, report, appeal, bot, access, partner, other, or your own; /staff ticket buttons does this too)", kind: Kind::List, default: Fallback::None },
+    Def { key: "reportReasons", label: "Reasons members pick from when they report someone (empty = Spam or scam links, Harassment or bullying, NSFW or gross content, Hate speech, Breaking another rule)", kind: Kind::List, default: Fallback::None },
+    Def { key: "panelStyle", label: "Ticket panel: one \"Make a ticket\" button with a menu, or a button for each kind of ticket", kind: Kind::Select(&["menu", "buttons"]), default: Fallback::Str("menu") },
+    Def { key: "hiddenStaffButtons", label: "Buttons to leave off inside tickets (claim, priority, transcript; Close always stays)", kind: Kind::List, default: Fallback::None },
     Def { key: "watchRetentionDays", label: "Keep watch-log entries for N days (0 = forever)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(365) },
     Def { key: "unfoundedRetentionDays", label: "Delete entries marked unfounded after N days (0 = same as above)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(30) },
     Def { key: "transcriptFormat", label: "Transcript format", kind: Kind::Select(&["txt", "html"]), default: Fallback::Str("txt") },
@@ -52,6 +55,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "ticket", about: "Sup
     Sub { name: "panel", about: "Post the \"open a ticket\" buttons", options: &[
         o("channel", "Where to post it", Takes::Channel, false), o("title", "Panel title", Takes::Text, false), o("description", "Panel text", Takes::Text, false),
     ] },
+    Sub { name: "buttons", about: "(Staff) Change the ticket buttons: names, emoji, colors, order, questions, report reasons", options: &[] },
     Sub { name: "type add", about: "Add a ticket type", options: &[
         o("label", "Name, e.g. Event help", Takes::Text, true), o("emoji", "Emoji for the button", Takes::Text, false),
         o("questions", "Form questions separated by | (max 5)", Takes::Text, false), o("category", "Category for this type's channels", Takes::Category, false),
@@ -176,8 +180,43 @@ impl Tickets<'_> {
         self.settings.list(self.guild, MODULE, "hiddenCategories")
     }
     fn cat_of(&self, t: &Value) -> Option<R::Category> {
-        R::find_category(t["category"].as_str().or(t["type"].as_str()).unwrap_or("other"), &self.custom())
+        self.cat(t["category"].as_str().or(t["type"].as_str()).unwrap_or("other"))
     }
+    /// The server's own changes to buttons, built-in or its own: { id: { label, emoji, style, questions } }.
+    fn look(&self) -> Value { self.data().get("look").filter(Value::is_object).unwrap_or(json!({})) }
+    /// One ticket button as this server has it (its name, emoji and questions as the server changed them).
+    fn cat(&self, id: &str) -> Option<R::Category> {
+        let mut c = R::find_category(id, &self.custom())?;
+        let look = self.look();
+        let l = &look[id];
+        if let Some(v) = l["label"].as_str().filter(|v| !v.is_empty()) { c.label = v.to_string(); }
+        if let Some(v) = l["emoji"].as_str() { c.emoji = v.to_string(); }
+        if let Some(q) = l["questions"].as_array() { c.questions = q.iter().filter_map(|x| x.as_str().map(str::to_string)).collect(); }
+        Some(c)
+    }
+    /// Every ticket button, switched on or not, in the server's order.
+    fn buttons(&self) -> Vec<R::Category> {
+        let custom = self.custom();
+        let mut ids: Vec<String> = R::CATEGORIES.iter().map(|c| c.0.to_string()).collect();
+        for t in custom.as_array().into_iter().flatten() { if let Some(id) = t["id"].as_str() { ids.push(id.to_string()); } }
+        let order: Vec<String> = self.data().get("order").and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+        let place = |id: &String| order.iter().position(|o| o == id).unwrap_or(usize::MAX);
+        let base: Vec<String> = ids.clone();
+        ids.sort_by_key(|id| (place(id), base.iter().position(|b| b == id)));
+        ids.iter().filter_map(|id| self.cat(id)).collect()
+    }
+    /// A button's color: the server's pick, or what its urgency suggests.
+    fn style_of(&self, c: &R::Category) -> ButtonStyle {
+        match self.look()[&c.id]["style"].as_str() {
+            Some("red") => ButtonStyle::Danger, Some("blue") => ButtonStyle::Primary, Some("green") => ButtonStyle::Good, Some("gray") => ButtonStyle::Plain,
+            _ => match c.urgency.as_str() { "urgent" => ButtonStyle::Danger, "high" => ButtonStyle::Primary, _ => ButtonStyle::Plain },
+        }
+    }
+    fn reasons(&self) -> Vec<String> {
+        let own = self.settings.list(self.guild, MODULE, "reportReasons");
+        if own.is_empty() { R::REPORT_REASONS.iter().map(|r| r.to_string()).collect() } else { own }
+    }
+    fn questions(&self, c: &R::Category) -> Vec<Field> { R::questions_with(c, &self.reasons()) }
     fn ticket(&self, channel: &str) -> Option<Value> {
         self.data().get(&format!("ticket:{channel}"))
     }
@@ -224,10 +263,11 @@ impl Tickets<'_> {
             let d = &t["decision"];
             card = card.line(format!("**{} {}**\n{}", d["word"].as_str().unwrap_or("Appeal"), d["result"].as_str().unwrap_or(""), short(d["message"].as_str().unwrap_or("The staff team has made a decision."), 500)));
         }
-        card = card.button_with("ticket:claim", if t["claimedBy"].is_string() { "Unclaim" } else { "Claim" }, ButtonStyle::Primary, Some("🙋".into()))
-            .button_with("ticket:close", "Close", ButtonStyle::Danger, Some("🔒".into()))
-            .button_with("ticket:prio", "Priority", ButtonStyle::Plain, Some("🚦".into()))
-            .button_with("ticket:transcript", "Transcript", ButtonStyle::Plain, Some("📄".into()));
+        let off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
+        if !off.iter().any(|o| o == "claim") { card = card.button_with("ticket:claim", if t["claimedBy"].is_string() { "Unclaim" } else { "Claim" }, ButtonStyle::Primary, Some("🙋".into())); }
+        card = card.button_with("ticket:close", "Close", ButtonStyle::Danger, Some("🔒".into()));
+        if !off.iter().any(|o| o == "priority") { card = card.button_with("ticket:prio", "Priority", ButtonStyle::Plain, Some("🚦".into())); }
+        if !off.iter().any(|o| o == "transcript") { card = card.button_with("ticket:transcript", "Transcript", ButtonStyle::Plain, Some("📄".into())); }
         if decides(cat.as_ref()) && !t["decision"].is_object() {
             let app = cat.as_ref().is_some_and(|c| c.application);
             card = card.button_with("ticket:appeal:approve", if app { "Accept application" } else { "Approve appeal" }, ButtonStyle::Good, Some("✅".into()))
@@ -282,6 +322,10 @@ impl Tickets<'_> {
         if let Some(w) = sub.strip_prefix("type ") { return self.type_command(ev, w); }
         match sub {
             "setup" => return self.setup(ev),
+            "buttons" => {
+                if let Some(no) = self.need(&ev.member, MANAGE) { return no; }
+                return vec![Action::Reply { card: self.manager(None) }];
+            }
             "panel" => {
                 if let Some(no) = self.need(&ev.member, MANAGE) { return no; }
                 // nothing filled in: a popup with the channel and wording, already filled with sensible text
@@ -374,23 +418,207 @@ impl Tickets<'_> {
         all
     }
 
-    pub fn post_panel(&self, channel: &str, title: Option<&str>, description: Option<&str>) -> Vec<Action> {
-        let custom = self.custom();
+    /// The panel members press to open a ticket: the server's buttons that are switched on, in its order.
+    fn panel_card(&self, title: Option<&str>, description: Option<&str>) -> Option<Card> {
         let hidden = self.hidden();
-        let mut all = R::built_in();
-        for t in custom.as_array().into_iter().flatten() { if let Some(c) = t["id"].as_str().and_then(|id| R::find_category(id, &custom)) { all.push(c); } }
-        all.retain(|c| !hidden.contains(&c.id));
-        if all.is_empty() { return private("Every category is hidden. Un-hide some in the settings first."); }
+        let all: Vec<R::Category> = self.buttons().into_iter().filter(|c| !hidden.contains(&c.id)).collect();
+        if all.is_empty() { return None; }
         let list = all.iter().map(|c| format!("{} **{}**{}", c.emoji, c.label, if R::urgency(&c.urgency).2 >= 3 { " *(urgent)*" } else { "" })).collect::<Vec<_>>().join("\n");
+        if self.menu_style() {
+            let card = Card::new(Area::General).title(short(title.unwrap_or("Need help?"), 200))
+                .line(short(&format!("{}\n\n{list}", description.unwrap_or("Press **Make a ticket** and pick what you need. A private channel opens for you and our staff.")), 4000));
+            return Some(card.button_with("ticket:pick", "Make a ticket", ButtonStyle::Primary, Some("🎫".into())));
+        }
         let mut card = Card::new(Area::General).title(short(title.unwrap_or("Need help?"), 200))
             .line(short(&format!("{}\n\n{list}", description.unwrap_or("Press the button that fits your problem. A private channel opens for you and our staff.")), 4000));
         for c in all.iter().take(20) {
-            let style = match c.urgency.as_str() { "urgent" => ButtonStyle::Danger, "high" => ButtonStyle::Primary, _ => ButtonStyle::Plain };
-            card = card.button_with(format!("ticket:open:{}", c.id), short(&c.label, 80), style, (!c.emoji.is_empty()).then(|| c.emoji.clone()));
+            card = card.button_with(format!("ticket:open:{}", c.id), short(&c.label, 80), self.style_of(c), (!c.emoji.is_empty()).then(|| c.emoji.clone()));
         }
+        Some(card)
+    }
+    /// One "Make a ticket" button that opens a menu (the default), rather than a button for each kind.
+    fn menu_style(&self) -> bool { self.set("panelStyle").as_deref() != Some("buttons") }
+    /// The private menu a member gets after pressing "Make a ticket": every kind that is switched on.
+    fn pick_card(&self) -> Option<Card> {
+        let hidden = self.hidden();
+        let all: Vec<R::Category> = self.buttons().into_iter().filter(|c| !hidden.contains(&c.id)).collect();
+        if all.is_empty() { return None; }
+        let mut card = Card::new(Area::General).line("**What do you need?** Pick one and a short form opens.").private();
+        card.select = Some(crate::card::Select { id: "ticket:choose".into(), placeholder: "Pick what you need".into(), min: 1, max: 1,
+            options: all.iter().take(25).map(|c| (short(&c.label, 100), c.id.clone(), (!c.emoji.is_empty()).then(|| c.emoji.clone()))).collect() });
+        Some(card)
+    }
+    pub fn post_panel(&self, channel: &str, title: Option<&str>, description: Option<&str>) -> Vec<Action> {
+        let Some(card) = self.panel_card(title, description) else { return private("Every ticket button is switched off. Turn some on with `/staff ticket buttons` first.") };
+        // the wording is kept with the panel, so the bot can redraw it when the buttons change
+        self.data().set(&format!("panelText:{channel}"), &json!({ "title": title, "description": description }));
         let mut out = private(format!("Panel posted in <#{channel}>."));
-        out.push(Action::Send { channel: channel.into(), card, ping: Vec::new(), roles: Vec::new() });
+        out.push(Action::Post { channel: channel.into(), card, note: format!("ticket-panel:{channel}"), ping: Vec::new(), roles: Vec::new() });
         out
+    }
+    /// Redraws every panel the bot posted, after the buttons changed (a deleted panel is simply left alone).
+    fn refresh_panels(&self) -> Vec<Action> {
+        let panels: Vec<Value> = self.data().get("panels").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        panels.iter().filter_map(|p| {
+            let (channel, message) = (p["channel"].as_str()?, p["message"].as_str()?);
+            let text = self.data().get(&format!("panelText:{channel}")).unwrap_or(Value::Null);
+            let card = self.panel_card(text["title"].as_str(), text["description"].as_str())?;
+            Some(Action::Edit { channel: channel.into(), message: message.into(), card })
+        }).collect()
+    }
+
+    // ------------------------------------------------------------ the button editor (/staff ticket buttons)
+    fn color_word(&self, c: &R::Category) -> &'static str {
+        match self.style_of(c) { ButtonStyle::Danger => "red", ButtonStyle::Primary => "blue", ButtonStyle::Good => "green", _ => "gray" }
+    }
+    /// The private card staff change the ticket buttons on. `picked`: the button chosen in its list.
+    pub fn manager(&self, picked: Option<&str>) -> Card {
+        let hidden = self.hidden();
+        let all = self.buttons();
+        let mut n = 0;
+        let rows = all.iter().map(|c| {
+            let extra = if c.report.is_some() { format!(" · {} report reasons", self.reasons().len()) } else if !c.questions.is_empty() { format!(" · {} question{}", c.questions.len(), if c.questions.len() == 1 { "" } else { "s" }) } else { String::new() };
+            if hidden.contains(&c.id) { format!("~~{} {}~~ (off)", c.emoji, c.label) } else { n += 1; format!("{n}. {} {} · {}{extra}", c.emoji, c.label, self.color_word(c)) }
+        }).collect::<Vec<_>>().join("\n");
+        let off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
+        let mark = |k: &str| if off.iter().any(|o| o == k) { "🚫" } else { "✅" };
+        let mut card = Card::new(Area::General).title("🎫 Ticket buttons").line(rows)
+            .line(format!("-# Inside tickets: Claim {} · Priority {} · Transcript {} · Close (always on)", mark("claim"), mark("priority"), mark("transcript")))
+            .private();
+        let pick = picked.and_then(|p| all.iter().find(|c| c.id == p)).or(all.first());
+        card.select = Some(crate::card::Select { id: "ticket:bpick".into(), placeholder: "Pick a button to change".into(), min: 1, max: 1,
+            options: all.iter().take(25).map(|c| (short(&format!("{}{}", c.label, if hidden.contains(&c.id) { " (off)" } else { "" }), 100), c.id.clone(), (!c.emoji.is_empty()).then(|| c.emoji.clone()))).collect() });
+        if let Some(c) = pick {
+            let id = &c.id;
+            card = card.line(format!("**Picked:** {} {}", c.emoji, c.label))
+                .button_with(format!("ticket:bedit:{id}"), "Edit", ButtonStyle::Primary, Some("✏️".into()))
+                .button_with(format!("ticket:bup:{id}"), "Up", ButtonStyle::Plain, Some("⬆️".into()))
+                .button_with(format!("ticket:bdown:{id}"), "Down", ButtonStyle::Plain, Some("⬇️".into()))
+                .button_with(format!("ticket:btoggle:{id}"), if hidden.contains(id) { "Turn on" } else { "Turn off" }, ButtonStyle::Plain, Some(if hidden.contains(id) { "✅" } else { "🚫" }.into()));
+            if c.custom { card = card.button_with(format!("ticket:bdelete:{id}"), "Delete", ButtonStyle::Danger, Some("🗑️".into())); }
+        }
+        card.button_with("ticket:badd", "Add a button", ButtonStyle::Good, Some("➕".into()))
+            .button_with("ticket:breasons", "Report reasons", ButtonStyle::Plain, Some("📋".into()))
+            .button_with("ticket:bstaff", "Buttons inside tickets", ButtonStyle::Plain, Some("🧰".into()))
+            .button_with("ticket:bstyle", if self.menu_style() { "Panel: one button + menu" } else { "Panel: a button each" }, ButtonStyle::Plain, Some("🪧".into()))
+            .button_with("ticket:breset", "Reset to default", ButtonStyle::Plain, Some("↩️".into()))
+    }
+    fn edit_fields(&self, c: Option<&R::Category>) -> Vec<Field> {
+        let colors = vec![("Red (urgent)".to_string(), "red".to_string()), ("Blue (stands out)".into(), "blue".into()), ("Gray (plain)".into(), "gray".into()), ("Green".into(), "green".into())];
+        vec![
+            Field { id: "label".into(), label: "Name".into(), required: true, max: 40, value: c.map(|c| c.label.clone()), ..Default::default() },
+            Field { id: "emoji".into(), label: "Emoji".into(), max: 40, value: c.map(|c| c.emoji.clone()), placeholder: Some("🎫".into()), ..Default::default() },
+            Field { id: "style".into(), label: "Color".into(), kind: FieldKind::Select(colors), required: true, value: Some(c.map(|c| self.color_word(c)).unwrap_or("gray").to_string()), ..Default::default() },
+            Field { id: "questions".into(), label: "Questions people answer".into(), desc: Some(if c.is_some_and(|c| c.report.is_some()) { "Reports ask who, the reason and one question of yours (the first line).".into() } else { "One per line, up to 4. Empty: the usual questions.".into() }), long: true, max: 400,
+                value: c.map(|c| c.questions.join("\n")).filter(|q| !q.is_empty()), ..Default::default() },
+        ]
+    }
+    /// The buttons and popups of the editor. None: not one of the editor's own.
+    fn manager_press(&self, ev: &ButtonEvent, action: &str, arg: &str) -> Option<Vec<Action>> {
+        if !action.starts_with('b') || !["bpick", "bedit", "bup", "bdown", "btoggle", "bdelete", "badd", "breasons", "bstaff", "bstafft", "breset", "breset2", "bstyle"].contains(&action) { return None; }
+        if let Some(no) = self.need(&ev.member, MANAGE) { return Some(no); }
+        let all = self.buttons();
+        let changed = |picked: &str| { let mut out = vec![Action::Update { card: self.manager(Some(picked)) }]; out.extend(self.refresh_panels()); out };
+        Some(match action {
+            "bpick" => vec![Action::Update { card: self.manager(ev.values.first().map(String::as_str)) }],
+            "bedit" => match self.cat(arg) { Some(c) => vec![Action::Form { id: format!("ticket:bform:{arg}"), title: short(&format!("Edit \"{}\"", c.label), 45), fields: self.edit_fields(Some(&c)) }], None => private("That button is gone.") },
+            "badd" => {
+                if self.custom().as_array().map(Vec::len).unwrap_or(0) >= 10 { return Some(private("You can have up to 10 buttons of your own.")); }
+                vec![Action::Form { id: "ticket:bform:".into(), title: "Add a ticket button".into(), fields: self.edit_fields(None) }]
+            }
+            "bup" | "bdown" => {
+                let mut ids: Vec<String> = all.iter().map(|c| c.id.clone()).collect();
+                if let Some(i) = ids.iter().position(|x| x == arg) {
+                    let j = if action == "bup" { i.checked_sub(1) } else { (i + 1 < ids.len()).then_some(i + 1) };
+                    if let Some(j) = j { ids.swap(i, j); }
+                }
+                self.data().set("order", &json!(ids));
+                changed(arg)
+            }
+            "btoggle" => {
+                let mut hidden = self.hidden();
+                if hidden.contains(&arg.to_string()) { hidden.retain(|h| h != arg); } else {
+                    if all.iter().filter(|c| !hidden.contains(&c.id)).count() <= 1 { return Some(private("Keep at least one button on, or members can't open tickets.")); }
+                    hidden.push(arg.to_string());
+                }
+                let _ = self.settings.set(self.guild, MODULE, "hiddenCategories", &json!(hidden));
+                changed(arg)
+            }
+            "bdelete" => {
+                let mut list: Vec<Value> = self.custom().as_array().cloned().unwrap_or_default();
+                list.retain(|t| t["id"] != arg);
+                self.data().set("types", &json!(list));
+                let mut look = self.look();
+                if let Some(o) = look.as_object_mut() { o.remove(arg); }
+                self.data().set("look", &look);
+                changed("")
+            }
+            "breasons" => vec![Action::Form { id: "ticket:breasonsform".into(), title: "Report reasons".into(), fields: vec![
+                Field { id: "reasons".into(), label: "One reason per line (up to 25)".into(), desc: Some("Members pick one when they report someone. Empty: the usual five.".into()), long: true, max: 2000, value: Some(self.reasons().join("\n")), ..Default::default() },
+            ] }],
+            "bstaff" => {
+                let off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
+                let b = |k: &str, label: &str| (format!("ticket:bstafft:{k}"), format!("{label}: {}", if off.iter().any(|o| o == k) { "off" } else { "on" }));
+                let mut card = Card::new(Area::General).title("🧰 Buttons inside tickets").line("Press one to turn it on or off. **Close** always stays, so tickets can be closed.").private();
+                for (id, label) in [b("claim", "Claim"), b("priority", "Priority"), b("transcript", "Transcript")] { card = card.button(id, label, ButtonStyle::Plain); }
+                vec![Action::Update { card: card.button("ticket:bpick", "Back", ButtonStyle::Primary) }]
+            }
+            "bstafft" => {
+                let mut off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
+                if off.iter().any(|o| o == arg) { off.retain(|o| o != arg); } else if ["claim", "priority", "transcript"].contains(&arg) { off.push(arg.to_string()); }
+                let _ = self.settings.set(self.guild, MODULE, "hiddenStaffButtons", &json!(off));
+                return self.manager_press(ev, "bstaff", "");
+            }
+            "bstyle" => {
+                let _ = self.settings.set(self.guild, MODULE, "panelStyle", &json!(if self.menu_style() { "buttons" } else { "menu" }));
+                changed("")
+            }
+            "breset" => vec![Action::Update { card: Card::new(Area::General).line("Put every ticket button back the way Good Boy starts? Your own buttons stay, but names, emoji, colors, order and switched-off buttons go back to normal.").private()
+                .button("ticket:breset2", "Yes, reset", ButtonStyle::Danger).button("ticket:bpick", "Cancel", ButtonStyle::Plain) }],
+            _ => {
+                self.data().delete("look");
+                self.data().delete("order");
+                let _ = self.settings.set(self.guild, MODULE, "hiddenCategories", &json!([]));
+                changed("")
+            }
+        })
+    }
+    /// The editor's popups (edit or add a button, report reasons). None: not one of them.
+    fn manager_form(&self, ev: &FormEvent, action: &str, arg: &str) -> Option<Vec<Action>> {
+        if action != "bform" && action != "breasonsform" { return None; }
+        if let Some(no) = self.need(&ev.member, MANAGE) { return Some(no); }
+        let v = |k: &str| ev.values.get(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        if action == "breasonsform" {
+            let list: Vec<String> = v("reasons").unwrap_or_default().lines().map(|l| short(l.trim(), 100)).filter(|l| !l.is_empty()).take(25).collect();
+            let _ = self.settings.set(self.guild, MODULE, "reportReasons", &json!(list));
+            let mut out = vec![Action::Update { card: self.manager(Some("report")) }];
+            out.extend(self.refresh_panels());
+            return Some(out);
+        }
+        let label = short(&v("label").unwrap_or_default(), 40);
+        if label.is_empty() { return Some(private("Give the button a name.")); }
+        let questions: Vec<String> = v("questions").unwrap_or_default().lines().map(|q| short(q.trim(), 45)).filter(|q| !q.is_empty()).take(4).collect();
+        let style = v("style").filter(|s| ["red", "blue", "gray", "green"].contains(&s.as_str()));
+        let id = if arg.is_empty() {
+            // a new button of the server's own
+            let id = slug(&label, 20);
+            if id.is_empty() { return Some(private("Use letters or numbers in the name.")); }
+            let mut list: Vec<Value> = self.custom().as_array().cloned().unwrap_or_default();
+            if R::CATEGORIES.iter().any(|c| c.0 == id) || list.iter().any(|t| t["id"] == id) { return Some(private("There's already a button with that name.")); }
+            if list.len() >= 10 { return Some(private("You can have up to 10 buttons of your own.")); }
+            list.push(json!({ "id": id, "label": label, "questions": questions, "emoji": v("emoji").unwrap_or_else(|| "🎫".into()) }));
+            self.data().set("types", &json!(list));
+            id
+        } else {
+            if self.cat(arg).is_none() { return Some(private("That button is gone.")); }
+            arg.to_string()
+        };
+        let mut look = self.look();
+        look[&id] = json!({ "label": label, "emoji": v("emoji").map(|e| e.chars().take(40).collect::<String>()).unwrap_or_default(), "style": style, "questions": questions });
+        self.data().set("look", &look);
+        let mut out = vec![Action::Update { card: self.manager(Some(&id)) }];
+        out.extend(self.refresh_panels());
+        Some(out)
     }
 
     fn type_command(&self, ev: &CommandEvent, sub: &str) -> Vec<Action> {
@@ -528,10 +756,16 @@ impl Tickets<'_> {
     pub fn button(&self, ev: &ButtonEvent, rest: &str) -> Vec<Action> {
         let here = ev.place.channel.as_str();
         let (action, arg) = rest.split_once(':').unwrap_or((rest, ""));
-        if action == "open" {
-            let Some(cat) = R::find_category(arg, &self.custom()).filter(|c| !self.hidden().contains(&c.id)) else { return private("That kind of ticket is not available any more.") };
+        if let Some(out) = self.manager_press(ev, action, arg) { return out; }
+        if action == "pick" {
             if let Some(no) = self.over_limit(&ev.member.id) { return private(no); }
-            return vec![Action::Form { id: format!("ticket:form:{}", cat.id), title: short(&cat.label, 45), fields: R::questions_for(&cat) }];
+            return match self.pick_card() { Some(card) => vec![Action::Reply { card }], None => private("Tickets are switched off on this server right now.") };
+        }
+        if action == "open" || action == "choose" {
+            let arg = if action == "choose" { ev.values.first().map(String::as_str).unwrap_or("") } else { arg };
+            let Some(cat) = self.cat(arg).filter(|c| !self.hidden().contains(&c.id)) else { return private("That kind of ticket is not available any more.") };
+            if let Some(no) = self.over_limit(&ev.member.id) { return private(no); }
+            return vec![Action::Form { id: format!("ticket:form:{}", cat.id), title: short(&cat.label, 45), fields: self.questions(&cat) }];
         }
         let Some(mut t) = self.ticket(here) else { return private("This isn't a ticket channel anymore.") };
         let staff = self.is_staff(&ev.member);
@@ -745,6 +979,7 @@ impl Tickets<'_> {
         let rest = ev.id.strip_prefix("ticket:").unwrap_or("");
         let (action, arg) = rest.split_once(':').unwrap_or((rest, ""));
         let v = |k: &str| ev.values.get(k).map(|s| s.trim()).filter(|s| !s.is_empty());
+        if let Some(out) = self.manager_form(ev, action, arg) { return out; }
         match action {
             "form" => return self.open(ev, arg),
             "panelform" => {
@@ -838,10 +1073,10 @@ impl Tickets<'_> {
 
     // ------------------------------------------------------------ opening
     fn open(&self, ev: &FormEvent, cat_id: &str) -> Vec<Action> {
-        let Some(cat) = R::find_category(cat_id, &self.custom()).filter(|c| !self.hidden().contains(&c.id)) else { return private("That kind of ticket is not available any more.") };
+        let Some(cat) = self.cat(cat_id).filter(|c| !self.hidden().contains(&c.id)) else { return private("That kind of ticket is not available any more.") };
         if let Some(no) = self.over_limit(&ev.member.id) { return private(no); }
-        let qs = R::questions_for(&cat);
-        let asked: Vec<&Field> = qs.iter().filter(|q| matches!(q.kind, FieldKind::Text) && q.id != "outside").collect();
+        let qs = self.questions(&cat);
+        let asked: Vec<&Field> = qs.iter().filter(|q| matches!(q.kind, FieldKind::Text | FieldKind::Select(_)) && q.id != "outside").collect();
         let answers: Vec<Value> = asked.iter().filter_map(|q| {
             let a = ev.values.get(&q.id).map(|s| s.trim().to_string()).unwrap_or_default();
             let label = q.label.split(" (").next().unwrap_or(&q.label).to_string();
@@ -865,7 +1100,7 @@ impl Tickets<'_> {
         }
         let report = reported.as_ref().filter(|(id, name)| id.is_some() || name.is_some()).map(|(id, name)| json!({ "id": id, "name": name }));
         let t = json!({
-            "number": number, "opener": ev.member.id, "openerTag": ev.member.name, "type": cat.id, "category": cat.id, "typeLabel": cat.label, "status": "open",
+            "number": number, "opener": ev.member.id, "openerTag": ev.member.name, "type": cat.id, "category": cat.id, "typeLabel": cat.label, "reason": ev.values.get("reason").filter(|r| !r.trim().is_empty()), "status": "open",
             "claimedBy": null, "priority": cat.urgency, "createdAt": ev.at_ms, "lastActivity": ev.at_ms, "answers": answers, "report": report, "files": files,
             "openerMember": serde_json::to_value(MemberCard::from(&ev.member)).unwrap_or(Value::Null),
             "aboutMember": reported.as_ref().and_then(|(id, _)| id.as_ref()).and_then(|id| ev.members.iter().find(|m| &m.id == id)).map(|m| serde_json::to_value(MemberCard::from(m)).unwrap_or(Value::Null)),
@@ -967,6 +1202,15 @@ impl Tickets<'_> {
         if let Some(number) = note.strip_prefix("ticket:") { self.data().delete(&format!("pending:{number}")); }
     }
     pub fn posted(&self, note: &str, message: &str) {
+        if let Some(channel) = note.strip_prefix("ticket-panel:") {
+            // the newest panel in a channel is the one kept up to date; at most 10 panels are remembered
+            let mut panels: Vec<Value> = self.data().get("panels").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+            panels.retain(|p| p["channel"] != channel);
+            panels.push(json!({ "channel": channel, "message": message }));
+            let skip = panels.len().saturating_sub(10);
+            self.data().set("panels", &json!(panels[skip..].to_vec()));
+            return;
+        }
         if let Some(channel) = note.strip_prefix("ticket-control:") {
             if let Some(mut t) = self.ticket(channel) { t["controlMessageId"] = json!(message); self.save(channel, &t); }
         }

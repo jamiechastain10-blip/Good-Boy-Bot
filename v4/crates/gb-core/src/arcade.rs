@@ -1019,8 +1019,8 @@ impl Games<'_> {
     fn duel_finish(&self, d: &mut Duel) {
         d.status = "over".into();
         let Some(w) = d.winner() else { return };
-        for side in 0..2 {
-            if d.ids[side] != "bot" { self.record(&d.ids[side], "pong", 0, i64::from(side == w)); }
+        for (side, id) in d.ids.iter().enumerate() {
+            if id != "bot" { self.record(id, "pong", 0, i64::from(side == w)); }
         }
     }
 }

@@ -136,7 +136,7 @@ export async function buy(ctx, userId, itemId, h) {
     if (!role) throw new UserError('That role was deleted. Tell an admin to fix the shop.');
     if (member.roles.cache.has(it.role_id) && !it.hours) throw new UserError('You already have that role.');
     const me = ctx.guild?.members?.me;
-    if (me && (role.managed || role.position >= (me.roles?.highest?.position ?? Infinity))) throw new UserError("I can't give that role (my role must be above it). Tell an admin.");
+    if (me && (role.managed || role.comparePositionTo(me.roles?.highest) >= 0)) throw new UserError("I can't give that role (my role must be above it). Tell an admin.");
   }
   ctx.sql.transaction(() => {
     h.debit(userId, it.price, `bought ${it.name}`);

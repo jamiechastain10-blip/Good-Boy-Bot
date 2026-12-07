@@ -179,7 +179,7 @@ mod tests {
         let mut seen: Vec<[u8; 3]> = pm.data().chunks(4).map(|p| [p[0], p[1], p[2]]).collect();
         seen.sort_unstable();
         seen.dedup();
-        assert!(seen.len() <= COLORS, "{} colours", seen.len());
+        assert!(seen.len() <= COLORS, "{} colors", seen.len());
     }
 
     #[test]

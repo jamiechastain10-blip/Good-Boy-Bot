@@ -55,6 +55,7 @@ pub fn group(module: &str, key: &str) -> &'static str {
         "moderation" => match key {
             "logChannel" | "dmOnAction" => "Basics",
             "leaveRecords" | "leaveRecordDays" | "leaveAlerts" => "Who leaves",
+            k if k.starts_with("logTo") => "Where each log goes",
             k if k.starts_with("log") || k == "serverLogChannel" => "Server logs",
             k if k.starts_with("warn") || k.starts_with("strike") => "Warnings and strikes",
             "appealChannel" | "appealVotes" | "reportChannel" | "needApproval" | "banEvasionAlerts" => "Appeals, reports and approvals",
@@ -115,7 +116,7 @@ pub enum SettingsError {
     NotId(&'static str),
     #[error("Choose one of: {0}")]
     NotChoice(String),
-    #[error("\"{0}\" is not a colour. Use a code like #5865F2.")]
+    #[error("\"{0}\" is not a color. Use a code like #5865F2.")]
     NotColour(&'static str),
     #[error("Lists are limited to 100 entries of up to 200 characters.")]
     BadList,

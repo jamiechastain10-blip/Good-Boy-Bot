@@ -52,7 +52,7 @@ pub fn prepare_data(f: &Folders) -> Result<Prepared, String> {
     let old = f.old_app_data.as_deref().map(find_3x_data).unwrap_or_default();
     match old.first() {
         Some(from) => {
-            let report = import_3x(from, &f.data).map_err(|e| format!("Your Good Boy 3 data could not be copied: {e}\nNothing was changed."))?;
+            let report = import_3x(from, &f.data).map_err(|e| format!("Your version 3 data could not be copied: {e}\nNothing was changed."))?;
             Ok(Prepared::CameFromGoodBoy3 { from: from.clone(), summary: report.summary, files: report.files })
         }
         None => {

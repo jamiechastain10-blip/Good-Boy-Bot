@@ -1,19 +1,109 @@
 # Good Boy changes
 
-The product is **Good Boy**; 4.1.0 is its version. Good Boy 3 means the older 3.x app.
+## 4.1.5
+<!-- members -->
+commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server. tickets now start from one **Make a ticket** button with a menu, and if you get banned you can appeal right from the DM. AutoMod can now block just invites to other servers (self-promo) while normal links stay fine
+<!-- /members -->
+
+**Commands are one pick away.** Groups are now real Discord commands with their parts listed under them: `/mod ban`, `/money pay`, `/games slots`, `/me birthday`, `/staff ticket close`, `/server features`. Typing any word in Discord's command bar (such as "ban" or "birthday") finds the part inside its group. Before, a group opened a dropdown, then the command opened a form, so most things took three steps. Old dropdowns already posted in channels still work.
+
+**Commands with only optional boxes run straight away.** `/rank` shows your own level, `/leaderboard` the top members and `/help` the help, with the optional boxes right in the command bar (pick a member in `/rank` to see theirs). Commands that need details, like `/mod ban`, still open their short form.
+
+**Groups that make sense.** Everyday commands stand on their own (`/rank`, `/leaderboard`, `/daily`, `/balance`, `/music`, `/remind`, `/poll`, `/suggest`, `/help`, `/whatsnew`). The rest sit in `/money` (wallet and bank), `/games`, `/me` (profile, birthday, time zone, pings, Eclipse ID), `/social`, `/community`, `/voice`, and for staff `/mod` (dealing with members), `/staff` (giveaways, tickets, announcements, custom commands, backups), `/roles` and `/server` (setup and settings). Every setting can still be changed in Discord as well as on the dashboard.
+
+**Fewer repeats.** `/server features` lists every feature and turns one on or off (it replaces `/modules` and `/module`). The coin, streak and fishing boards are in `/leaderboard`. `/community stats server` replaces `/serverstats`. Reporting is right-click a message, Apps, Report message. A warning, timeout or kick sent by DM now has an **Appeal** button, so members no longer need `/appeal`.
+
+**Appeal a ban too.** The **Appeal** button now comes with a ban DM as well. If staff take the member back, Good Boy unbans them and tells them they can join again with an invite.
+
+**One "Make a ticket" button.** The ticket panel now has a single **Make a ticket** button. Pressing it shows a private menu of the kinds of ticket, and picking one opens its short form. Reports still let you search the member list, or type a name or user ID for someone who left the server, and now ask for a reason from a dropdown. Servers that liked a button for each kind can switch back.
+
+**Each server picks its own tickets.** `/staff ticket buttons` lets staff turn kinds of ticket off, rename them, change their emoji and color, put them in any order, write their own questions, add their own, set their own report reasons, and choose which buttons show inside tickets (Claim, Priority, Transcript). Panels already posted update by themselves. `/staff ticket type add` stays for application tickets.
+
+**Block self-promo without blocking links.** A new AutoMod rule, **Server invites only**, removes invites to other Discord servers and leaves ordinary links alone. Like every rule it can delete, delete and warn, or delete and time out, and staff or channels can be exempt (`/mod automod rule` or the dashboard's AutoMod page). Your server's own invites and vanity link always get through, on the full link filter too, and you can list partner servers' invites that are always allowed.
+
+**A friendlier `/help`.** It shows only what is turned on in your server, staff tools only to staff, and a menu that opens any section with what each command does.
+
+**Image quotes are always in color.** The black and white quote is gone: right-click a message, Apps, **Quote Image** makes the color one, and so does `/quote`.
+
+**Color, not colour.** Good Boy now uses American spelling everywhere you read it. The boxes that let you pick a color from a list are called **Pick color**.
+
+**The dashboard names commands the way you type them.** A module's Commands tab and the Commands guide say `/mod ban` instead of `/ban`.
+
+**A clearer message on the phone dashboard.** When the computer running Good Boy does not answer (asleep, or its Tailscale or tunnel link stopped), the phone and web dashboard now says that, instead of telling you to check your own connection.
+
+## 4.1.4
+<!-- members -->
+The dashboard sign-in and bot migration tools have been improved. Server admins can now complete supported migration fixes directly from the scan, with clearer feedback when member discovery is incomplete.
+<!-- /members -->
+
+**Discord OAuth callback and dashboard sign-in fixes.** The dashboard now uses the `/auth/callback` route consistently and continues to accept the legacy `/callback` route.
+
+**Migration scan improvements.** Supported migration findings are applied automatically. Bot discovery checks the server's members and reports when discovery is incomplete; Medal is excluded from migration discovery.
+
+**Role hierarchy handling.** Role position comparisons now use Discord.js's role comparison API, avoiding incorrect hierarchy checks.
+
+**OAuth diagnostics.** Authentication failures include a sanitized diagnostic detail to make sign-in problems easier to identify.
+
+## 4.1.3
+<!-- members -->
+Server admins can now find the verification-panel publishing controls in the dashboard's dedicated Panels tab, making it easier to put the verification panel where new members can use it.
+<!-- /members -->
+
+**Verification panel is easier to find.** The launcher now has a dedicated Panels tab for modules that can publish panels, including verification. The action is no longer hidden inside Setup.
+
+**Welcome and goodbye connection recovery.** When Discord only accepts a reduced-intent connection, Good Boy now retries the full intent set automatically every minute. This allows member join and leave events to recover after Server Members Intent is enabled, without a manual restart. Discord action failures now include the server ID in the process log.
+
+
+The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
+
+## 4.1.2
+<!-- members -->
+Discord command registration is fixed. Good Boy now checks every slash-command and sub-command description before sending it to Discord, fills in missing descriptions, and keeps descriptions within Discord's 100-character limit.
+<!-- /members -->
+
+**Fix: slash commands register successfully.** Discord rejects a command list if even one command or sub-command has an empty or overlong description. Good Boy now supplies a safe fallback when a description is missing, trims whitespace and limits descriptions to 100 characters. A regression test checks every registered command, sub-command and nested group.
+
+## 4.1.1
+<!-- members -->
+a few fixes 🛠️ /rank shows your level card again, /whatsnew and /about work again, and the old copies of commands that did nothing are gone from the command list. on your phone the dashboard uses the whole screen again
+<!-- /members -->
+
+**A new Discord banner, and Good Boy's pictures stay current by themselves.** Bots that wear the Good Boy look get the new banner with the Good Boy logo. From now on, when an update brings a new Good Boy picture, banner or app icon, a bot still wearing the Good Boy look puts the new one on by itself, a little after Good Boy opens. Bots with their own name and pictures (a licence with your own branding) are never touched.
+
+**Bot news posts updates again.** Bot news only looks for a new version when the bot starts. If it was set up while the bot was running (turned on, or its channel picked), the next start had no version on record, so it noted the new version quietly and posted nothing. That is why 4.1.0 did not show up in admin channels. Now, when a bot news channel is set and no version is on record, the version that is starting is posted. Picking a bot news channel on the dashboard is also enough to get news, unless the module was switched off on purpose.
+
+**Send each kind of log to its own channel.** `/logs send` picks a channel for one kind of log: warnings, timeouts, kicks, bans, AutoMod, deleted messages, edited messages, purges, staff alerts, lockdowns, raid and anti-nuke alerts, economy resets, joins and leaves, role changes, nickname changes and voice. A log with no channel of its own goes to the mod log (or the server log for joins, roles, nicknames and voice), as before. `/logs setup` shows where each one goes, and the dashboard has them under Moderation → **Where each log goes**.
+
+**Less noise in the message log.** Messages Good Boy removes itself are no longer logged as deleted: sticky messages being moved down, wrong numbers in counting, short notices and purges (a purge has its own log card). Messages other bots delete are left out too. When someone deletes one of Good Boy's own messages, such as an announcement or something sent with `/say`, it is still logged, now with what it said.
+
+**An exact copy of every warning.** The log card for a warning, timeout, kick or ban now shows word for word what the member was sent by DM, or says it was not sent when DMs to members are off. The copy is also kept with the case, so the app's Cases page shows it, finds it in a search and includes it in the spreadsheet export.
+
+**The phone and web dashboard use the whole screen again.** On a phone, opening a section of the menu made it stand up as a column inside the bottom bar, which pushed every page into the top half of the screen. The menu now stays one row along the bottom and pages use the full height. The computer layout is unchanged.
+
+**`/migrate` is back: move from other bots without setting everything up again.** `/migrate scan` (admins) reads what Carl-bot, MEE6, Dyno, YAGPDB, Statbot, TTS Bot, Lawliet, Arcane, Tatsu or ProBot left in the server (up to 1,000 messages per channel) and lists what it can bring over: reaction-role messages (Good Boy answers the same reactions), button and dropdown role menus (replaced by a Good Boy menu in the same place), log channels, the starboard, welcome and goodbye messages, roles given on join, counter channels, custom commands members used, the ban list (copied into the moderation history) and MEE6 levels from its public leaderboard (nobody goes down). It also shows which commands members used and what to use in Good Boy instead. Nothing changes until you pick what to bring over or press **Bring everything over**. `/migrate tags` takes custom commands pasted in: a name on the first line, the reply under it, and `---` between them.
+
+**The server tools from version 3 are back in `/server`.** `/server` → **modules** lists every feature and whether it is on, **module** turns one on or off, **config** shows a feature's settings and changes one (on/off, a number, a channel, a role or text), **channel** makes a feature quiet in one channel, and **health** shows the version, uptime, licence and which Discord intents are missing.
+
+**`/whatsnew` and `/about` work again, and leftover commands from version 3 are cleared.** Version 3 added its commands to each server, and they stayed in Discord's list after the move, so some of them (like `/whatsnew`) did nothing. Good Boy now clears those old copies when it starts. `/whatsnew` shows this version's notes with a menu for older ones, and `/about` shows the version and how many features are on.
+
+**What's new shows every version's notes again.** The 4.1.0, 4.0.1 and 4.0.0 cards opened empty, because the page only showed lines that start with a dash. Each version now has one card with all its notes, and the topic notes that came with 4.0.0 sit inside the 4.0.0 card.
+
+**`/rank` works again.** It stopped with "something went wrong" because it read the server's settings while still holding the database, which the bot refuses. It now lets go first.
+
+**Just Good Boy.** The app, its guide and its notes no longer talk about "Good Boy 3" and "Good Boy 4" as if they were different products. It is one bot with one version number, and older releases are simply version 3, version 2 and so on.
 
 ## 4.1.0
-**Copying your Good Boy 3 data again now really uses the new copy.** "Copy my Good Boy 3 data again" (From Good Boy 3, and Settings > Your data) kept the old database open: on Windows the copy failed with a "being used by another process" message, and elsewhere the bot went on reading the copy that had just been set aside, so old levels and coins stayed. The open database is now let go first, and the next screen and the bot read the fresh copy. What was there before is still kept in a dated folder, never deleted.
+**Copying your version 3 data again now really uses the new copy.** "Copy my version 3 data again" (From version 3, and Settings > Your data) kept the old database open: on Windows the copy failed with a "being used by another process" message, and elsewhere the bot went on reading the copy that had just been set aside, so old levels and coins stayed. The open database is now let go first, and the next screen and the bot read the fresh copy. What was there before is still kept in a dated folder, never deleted.
 
-**One name.** The app, its messages and its guide now say Good Boy, not "Good Boy 4"; the version number is shown on its own. Program and folder names (Good-Boy-4-Setup.exe, the data folder) are unchanged so installed copies, updates and the move from Good Boy 3 keep working.
+**One name.** The app, its messages and its guide now just say Good Boy; the version number is shown on its own. Program and folder names (Good-Boy-4-Setup.exe, the data folder) are unchanged so installed copies, updates and the move from version 3 keep working.
 
-**A right-click menu of its own.** Right-clicking anywhere in the app or the phone and web dashboard now opens Good Boy's own menu instead of the plain Windows one. It is drawn in the look you are using (pixel, classic dark, classic light, or your own colours) and changes the moment you switch. In a text box it has Undo, Redo, Cut, Copy, Paste, Delete and Select all; on selected words, Copy; on a link, Open and Copy link. Everywhere else it jumps to Home, Modules, Settings or Help, refreshes the page (F5 does the same), starts, restarts or stops the bot, and switches between the pixel and classic looks and light and dark colours. Right-click a page in the left menu to open it. The menu works with the keyboard too: the menu key or Shift+F10 opens it, the arrows move, Enter picks and Escape closes.
+**A right-click menu of its own.** Right-clicking anywhere in the app or the phone and web dashboard now opens Good Boy's own menu instead of the plain Windows one. It is drawn in the look you are using (pixel, classic dark, classic light, or your own colors) and changes the moment you switch. In a text box it has Undo, Redo, Cut, Copy, Paste, Delete and Select all; on selected words, Copy; on a link, Open and Copy link. Everywhere else it jumps to Home, Modules, Settings or Help, refreshes the page (F5 does the same), starts, restarts or stops the bot, and switches between the pixel and classic looks and light and dark colors. Right-click a page in the left menu to open it. The menu works with the keyboard too: the menu key or Shift+F10 opens it, the arrows move, Enter picks and Escape closes.
 
 **Much more to read on Home, Members, Tickets and Economy.** **Home** adds a "This week" panel: messages next to the week before, the average and best day, how many members joined or left on balance, the most people in voice and when, the busiest hour and day of the week, moderation today and this week, the oldest waiting ticket and how long the bot has been online. Under it, a bar chart of messages each day for two weeks and one of when people talk, hour by hour. **Members** shows how many have XP, the average and middle level, all the XP ever earned, a chart of members each day, how members spread across levels, the top 10 on levels and coins (was 5), and who left in the last 30 days (by themselves, kicked, banned, stood out, came back). **Tickets** opens with open and unclaimed tickets, opened and closed this week, the typical first reply and time to close, how many open ones have no reply, a 30-day chart, what tickets are about, how urgent they are, how they ended, a staff table (claimed, closed, still open, their typical first reply), who opens the most and what time tickets come in. **Economy** adds all the money members hold (wallets and banks), what the typical member has, how much the richest 10 hold, everything ever earned, the richest 10, how much members have in bands, and the treasury's net in and out for 7 and 30 days.
 
-**A much fuller moderation log.** The Moderation page now opens with the numbers: cases today and this week, the last 30 days, warnings, timeouts, kicks and bans (each with an all-time count), what AutoMod did, and how many members have a case. A chart shows every day of the last month, coloured by kind (hover a day for what happened). **Who moderates** lists each moderator (and AutoMod) with how many cases, what kinds and when they last acted, and **Members with the most cases** shows repeat members with their standing warnings. The log is laid out like Good Boy 3's history table again: when, case number, what (in colour), member, reason with the timeout length, and who did it. Search it by member, reason, moderator or case number, and filter it by kind, moderator and the last day, week, month or all time. Click a case for everything about it: the full reason and notes, the exact time, the member's whole record and their first case, with buttons to show all their cases, warn, time out, kick, ban or copy their ID (the same is on the right-click menu). **Save as spreadsheet** saves what is shown as a CSV file. The cases on the Members page now also say who acted and how long a timeout was.
+**A much fuller moderation log.** The Moderation page now opens with the numbers: cases today and this week, the last 30 days, warnings, timeouts, kicks and bans (each with an all-time count), what AutoMod did, and how many members have a case. A chart shows every day of the last month, colored by kind (hover a day for what happened). **Who moderates** lists each moderator (and AutoMod) with how many cases, what kinds and when they last acted, and **Members with the most cases** shows repeat members with their standing warnings. The log is laid out like version 3's history table again: when, case number, what (in color), member, reason with the timeout length, and who did it. Search it by member, reason, moderator or case number, and filter it by kind, moderator and the last day, week, month or all time. Click a case for everything about it: the full reason and notes, the exact time, the member's whole record and their first case, with buttons to show all their cases, warn, time out, kick, ban or copy their ID (the same is on the right-click menu). **Save as spreadsheet** saves what is shown as a CSV file. The cases on the Members page now also say who acted and how long a timeout was.
 
-**Your own colours, for supporters.** A new **Your own colours** card in Settings lets anyone with a paid licence (Supporter, or a licence with your own branding) give the dashboard their own accent, background, card and text colours, or start from six ready-made sets (Bubblegum, Ocean, Forest, Sunset, Grape and Paper). The rest of the look is worked out from those four colours, they go over whichever look you picked, and they show on the phone and web dashboard too. Without a paid licence the card shows what it does and a **Become a supporter** button, and the bot itself refuses the change, so it cannot be switched on another way. If a licence ends, the regular colours come back and your choices are kept for when it is renewed.
+**Your own colors, for supporters.** A new **Your own colors** card in Settings lets anyone with a paid licence (Supporter, or a licence with your own branding) give the dashboard their own accent, background, card and text colors, or start from six ready-made sets (Bubblegum, Ocean, Forest, Sunset, Grape and Paper). The rest of the look is worked out from those four colors, they go over whichever look you picked, and they show on the phone and web dashboard too. Without a paid licence the card shows what it does and a **Become a supporter** button, and the bot itself refuses the change, so it cannot be switched on another way. If a licence ends, the regular colors come back and your choices are kept for when it is renewed.
 
 **The regular look now matches Licence Studio.** Settings > Appearance > Classic look wears the Basic Ghost Labs look: charcoal surfaces, hot pink and cyan from the logo, Figtree text, Bowlby One titles with the navy shadow, pink buttons with a hard shadow, and a pink bar beside the page you are on. The pixel look and the light theme are unchanged.
 
@@ -31,11 +121,11 @@ The product is **Good Boy**; 4.1.0 is its version. Good Boy 3 means the older 3.
 
 **The menu on the left folds into sections.** People, Safety, Money, Fun, Tools and Bot open and close, remember what you chose, and the section you are in stays open.
 
-**Welcome and goodbye designer.** The Welcome module page now has a designer with a live preview of exactly what a new member will see. Pick **Words** (as before, with your picture if you added one) or **Picture card**: one picture with the member's profile picture, their name, a big line and a smaller line, in a colour theme or on your own background picture. Change the words (`{user}`, `{username}`, `{server}`, `{count}`), the ring and bar colour, or the theme, and the preview redraws. Nothing changes for members until you press Save. Goodbye has its own look. The upload button is at the top of the designer.
+**Welcome and goodbye designer.** The Welcome module page now has a designer with a live preview of exactly what a new member will see. Pick **Words** (as before, with your picture if you added one) or **Picture card**: one picture with the member's profile picture, their name, a big line and a smaller line, in a color theme or on your own background picture. Change the words (`{user}`, `{username}`, `{server}`, `{count}`), the ring and bar color, or the theme, and the preview redraws. Nothing changes for members until you press Save. Goodbye has its own look. The upload button is at the top of the designer.
 
 **Images gallery.** Every picture you upload for the bot is now kept in a gallery for the server, so it is saved and can be used again. The new **Images** page in the app and the dashboard shows them as thumbnails: add many at once, rename, delete, and **Use for…** the welcome message, the goodbye message or the **rank card background for everyone** who has not picked their own. The tags on each picture show where it is in use. In Discord, staff get `/images list`, `/images add` (a form that takes up to 10 pictures), `/images use`, `/images stop` and `/images remove`, so everything can be uploaded from either side. A server keeps up to 60 pictures. Using a picture copies it, so deleting it from the gallery never breaks a welcome picture already in use.
 
-**Level-ups can be quiet, or show the member's rank card.** Levels has a new setting, **Level-up style**: `ping` (the message that pings the member, as before and still the default), `quiet` (the same message with no ping, so it says someone levelled up without a notification) or `card` (the member's own rank card, drawn as a picture with their theme, colours and background and moving if their profile picture moves, posted in the channel with a View rank button and no ping). If the picture cannot be drawn the text version is posted instead. With server rank pictures switched off, `card` falls back to the text version. Turning level-up announcements off still works as before.
+**Level-ups can be quiet, or show the member's rank card.** Levels has a new setting, **Level-up style**: `ping` (the message that pings the member, as before and still the default), `quiet` (the same message with no ping, so it says someone levelled up without a notification) or `card` (the member's own rank card, drawn as a picture with their theme, colors and background and moving if their profile picture moves, posted in the channel with a View rank button and no ping). If the picture cannot be drawn the text version is posted instead. With server rank pictures switched off, `card` falls back to the text version. Turning level-up announcements off still works as before.
 
 **Music: a second queue for a second call.** Every player now has a **Start mine** button. Press it while you are in a voice channel with no music bot and Good Boy finds a free music bot, joins your call and opens the Add popup, so you get your own queue without touching anyone else's. Controls (Pause, Skip, Back, Stop) now belong to the people in that player's call: someone listening in a different call is told the player is not theirs and to press Start mine, instead of being able to stop another call's music. (A music bot can only be in one voice channel at a time, so two calls at once needs a second music bot: the bot's owner adds one under Music bots. With none free, Start mine says so.)
 
@@ -44,16 +134,16 @@ The product is **Good Boy**; 4.1.0 is its version. Good Boy 3 means the older 3.
 **Fix: the menu was cut off on tall and wide screens.** In the pixel look the menu on the left is taller than many windows, and it did not scroll, so Settings, Help, the mascot and the status line ran off the bottom of the screen (every page, worst on an ultrawide monitor). The menu now scrolls when the window is shorter than it, and gets tighter as the window gets shorter, so on a tall screen it fits whole. On very wide screens the page also uses more of the width instead of sitting in a narrow strip in the middle.
 
 ## 4.0.1
-**The version is shown on the bot's profile again.** The bot's description on Discord ends with "Good Boy v4.0.1 · Basic Ghost Labs" (as in Good Boy 3), and the number is refreshed after each update. Bots with a licence keep their own words; only the credit line at the end is brought up to date (a minute after Good Boy starts, and again after each update).
+**The version is shown on the bot's profile again.** The bot's description on Discord ends with "Good Boy v4.0.1 · Basic Ghost Labs" (as in version 3), and the number is refreshed after each update. Bots with a licence keep their own words; only the credit line at the end is brought up to date (a minute after Good Boy starts, and again after each update).
 
-**Good Boy 4 has an installer.** Download Good-Boy-4-Setup.exe from the releases page and run it. It installs for you only (no administrator password), adds a Start menu entry and an optional desktop shortcut, shows up in Windows' installed apps, and uninstalls cleanly, keeping your data unless you choose to delete it. Running it over an older copy updates that copy in place, even while Good Boy is open. It installs in a folder the program can write to, so self-updates keep working, and Windows' installed-apps list stays on the right version. The same installer script will package the recording software and the Minecraft launcher later, side by side with Good Boy. The plain Good-Boy-4.exe and the no-window program for web hosts are still published.
+**Good Boy has an installer.** Download Good-Boy-4-Setup.exe from the releases page and run it. It installs for you only (no administrator password), adds a Start menu entry and an optional desktop shortcut, shows up in Windows' installed apps, and uninstalls cleanly, keeping your data unless you choose to delete it. Running it over an older copy updates that copy in place, even while Good Boy is open. It installs in a folder the program can write to, so self-updates keep working, and Windows' installed-apps list stays on the right version. The same installer script will package the recording software and the Minecraft launcher later, side by side with Good Boy. The plain Good-Boy-4.exe and the no-window program for web hosts are still published.
 
-**Good Boy 4 now updates itself.** It checks GitHub for a newer Good Boy 4 a little after it opens and every six hours. Home shows a card when one is ready, and the new Updates page has an Update now button. The file is downloaded, checked against its sha256 checksum and size (a mismatch is refused and nothing changes), the bot is stopped, the program is swapped for the new one and reopened. If the new one cannot start, the old one is put back. Settings, data and the token are never touched. Only releases of this project are accepted, test builds are skipped, and a bot on a web host with the window-less program gets the window-less update. **Anyone on 4.0.0 has to install 4.0.1 by hand once** (download Good-Boy-4.exe from the releases page); from then on updates come by themselves.
+**Good Boy now updates itself.** It checks for a newer version a little after it opens and every six hours. Home shows a card when one is ready, and the new Updates page has an Update now button. The file is downloaded, checked against its sha256 checksum and size (a mismatch is refused and nothing changes), the bot is stopped, the program is swapped for the new one and reopened. If the new one cannot start, the old one is put back. Settings, data and the token are never touched. Only releases of this project are accepted, test builds are skipped, and a bot on a web host with the window-less program gets the window-less update. **Anyone on 4.0.0 has to install 4.0.1 by hand once** (download Good-Boy-4.exe from the releases page); from then on updates come by themselves.
 
-**Fix: moving from Good Boy 3 now always brings Good Boy 3's data.** If an earlier Good Boy 4 test build had left its own data on the computer (old levels and coins), the move used to keep that instead of copying Good Boy 3's. Now Good Boy 3's data wins, and what was there is kept in a dated `before-the-move` folder inside the data folder, never deleted. If you were affected, open Settings, Your data, and press "Copy Good Boy 3's data again".
+**Fix: moving from version 3 now always brings the version 3 data.** If an earlier test build had left its own data on the computer (old levels and coins), the move used to keep that instead of copying the version 3 data. Now the version 3 data wins, and what was there is kept in a dated `before-the-move` folder inside the data folder, never deleted. If you were affected, open Settings, Your data, and press "Copy the version 3 data again".
 
 ## 4.0.0
-**Good Boy, rebuilt.** Good Boy 4 is the same bot, written again from scratch for speed and for running on your own computer or a host: one program, one window that is also the dashboard, a phone web app, and the same data. Your settings, levels, coins, tickets, licence and bot token came with you from Good Boy 3 (it was a one-time move, because the whole bot was rebuilt). Everything Good Boy 3 did is here, plus what is listed below.
+**Good Boy, rebuilt.** Version 4 is the same bot, written again from scratch for speed and for running on your own computer or a host: one program, one window that is also the dashboard, a phone web app, and the same data. Your settings, levels, coins, tickets, licence and bot token came with you from version 3 (it was a one-time move, because the whole bot was rebuilt). Everything version 3 did is here, plus what is listed below.
 
 <!-- members -->
 Good Boy got rebuilt from the ground up, so it should be quicker and steadier. Everything you had (levels, coins, tickets) is still here, and there are some new things to try: a /help command, better image quotes with different looks, and a party finder that pings roles and joins your voice call 🎉
@@ -61,7 +151,7 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 
 
 ## Guide and setup wording
-- The "What is in this test build" page is now "What is in this version" and says what Good Boy 4 really does. Setup and the guide no longer tell you to use a separate test bot or say that phone sign-in, games and the shop are still to come.
+- The "What is in this test build" page is now "What is in this version" and says what this version really does. Setup and the guide no longer tell you to use a separate test bot or say that phone sign-in, games and the shop are still to come.
 
 ## Music: it joins the call you are in
 - The Music page now knows which voice call you are in (the person who runs the bot in the app, or whoever is signed in on the web). Press play and Good Boy joins that call; no channel to pick. If you choose another channel yourself the page keeps your choice. If the bot is playing somewhere else, **Move to my call** brings it to you.
@@ -73,10 +163,10 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 - Pages that had no icon (Arcade, Fishing, What's new) have one, and a missing icon no longer prints an error.
 
 ## Your bot's name, picture and banner
-- As in Good Boy 3: without a licence, the bot wears the Good Boy name, picture, banner, app icon and description, and any part that is missing or was changed is put back in the background (a little after start, then every six hours). With a `whitelabel` licence the owner sets their own name, picture, banner and description in Settings, Good Boy never touches them, and the description keeps a short "Good Boy · Basic Ghost Labs" credit line. Each part is tried on its own, so Discord's two-name-changes-an-hour limit never blocks the rest.
+- As in version 3: without a licence, the bot wears the Good Boy name, picture, banner, app icon and description, and any part that is missing or was changed is put back in the background (a little after start, then every six hours). With a `whitelabel` licence the owner sets their own name, picture, banner and description in Settings, Good Boy never touches them, and the description keeps a short "Good Boy · Basic Ghost Labs" credit line. Each part is tried on its own, so Discord's two-name-changes-an-hour limit never blocks the rest.
 
 ## Transcripts, Logs and What's new
-- **Save transcript** on a ticket saves the same styled page Good Boy 3's transcripts used (or plain text with **As text**).
+- **Save transcript** on a ticket saves the same styled page version 3's transcripts used (or plain text with **As text**).
 - The **Logs** page starts with whether anything went wrong in the last 10 minutes and what the last problem was.
 - New **What's new** page lists what changed in each update.
 - Test and debug builds keep line numbers but not full debug information, so the build folder is several times smaller.
@@ -89,23 +179,23 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 - The Tickets page has a search box: it finds tickets by any words said in the conversation (from the ticket archive), by ticket number (`#8`), or by who opened it, who it is about, or its category.
 - **Save transcript** on an open ticket saves the whole conversation as a text file.
 
-## Colour pickers
-- **Dashboard:** every colour setting (the custom quote colours for now) has a real colour picker next to its code. Any common spelling of a code works (`#5865F2`, `5865f2`, `#58f`) and is saved as `#rrggbb`.
-- **Discord:** popups cannot have a picker, so colours are chosen from a dropdown of 24 named swatches, each with a coloured square. This is now how the rank card colours (main and second, with "keep my current colour" and "default"), and the announcement box colour work. `/say send`, `/say edit`, `/sticky set` and `/profile setup|edit` keep their typed code and gain a **colour** option to pick from the same list (a typed code wins).
-- Colours typed in the rank card popup are gone; an exact code saved earlier still works and is offered as "Keep my current colour".
+## Color pickers
+- **Dashboard:** every color setting (the custom quote colors for now) has a real color picker next to its code. Any common spelling of a code works (`#5865F2`, `5865f2`, `#58f`) and is saved as `#rrggbb`.
+- **Discord:** popups cannot have a picker, so colors are chosen from a dropdown of 24 named swatches, each with a colored square. This is now how the rank card colors (main and second, with "keep my current color" and "default"), and the announcement box color work. `/say send`, `/say edit`, `/sticky set` and `/profile setup|edit` keep their typed code and gain a **color** option to pick from the same list (a typed code wins).
+- Colors typed in the rank card popup are gone; an exact code saved earlier still works and is offered as "Keep my current color".
 
 ## Image quotes: the classic look is back, with styles to pick from
-- Quotes go back to Good Boy 3's look (the speaker's picture fading into the dark, their words beside it) by default. The pixel quote is still there as one of the choices.
+- Quotes go back to version 3's look (the speaker's picture fading into the dark, their words beside it) by default. The pixel quote is still there as one of the choices.
 - New setting **Look of image quotes** (Quotes module in the dashboard): Classic, Midnight blue, Paper, Sunset, Forest, Pixel, or Custom.
-- **Custom** (servers with a licence): pick your own background, text and accent colours (`#rrggbb`) and a font (sans, serif, mono). Without a licence, or with a colour that is not `#rrggbb`, quotes use the classic look.
+- **Custom** (servers with a licence): pick your own background, text and accent colors (`#rrggbb`) and a font (sans, serif, mono). Without a licence, or with a color that is not `#rrggbb`, quotes use the classic look.
 - The "pixel pictures" switch now only affects rank cards and family trees (and the pixel quote).
 
 ## Pages keep their place; Arcade and Fishing pages
 - The page no longer jumps back to the top while you use it, most of all on Music. Rebuilding the music player used to read its scroll position from the empty new copy; now the page, the sidebar, the music library and its list all keep their place. The Music page is also no longer rebuilt every few seconds by the status check.
-- New **Arcade** and **Fishing** pages (under Fun), like Good Boy 3's: the games module's settings split in two, with a link to the full Games page.
+- New **Arcade** and **Fishing** pages (under Fun), like version 3's: the games module's settings split in two, with a link to the full Games page.
 
-## Panels from Good Boy 3 keep working
-- The arcade panel Good Boy 3 posted (`gm:ar:<game>` buttons) now opens the same games in Good Boy 4, so nobody has to repost it after the move. Other old buttons (a finished blackjack hand, say) still say they are from an older message.
+## Panels from version 3 keep working
+- The arcade panel version 3 posted (`gm:ar:<game>` buttons) now opens the same games here, so nobody has to repost it after the move. Other old buttons (a finished blackjack hand, say) still say they are from an older message.
 
 ## Parties and the treasury
 - A party's start time is read in the host's own time zone (`/me` → Time zone): `8pm`, `tomorrow 8pm`, `2026-12-31 18:30`, or a delay like `2h`. With no zone saved, a clock time asks the host to set it first.
@@ -125,7 +215,7 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 - The pixel look keeps the space under the iPhone's status bar, and the menu labels at the bottom no longer overlap.
 
 ## /help is back, and a plural proxy that cannot send says why
-- **`/help`** was never brought over from Good Boy 3 and did nothing. It is back: a private list of what is switched on in the server, named the way members reach it (`/mod`, `/money`, `/me`... and the commands that stand alone).
+- **`/help`** was never brought over from version 3 and did nothing. It is back: a private list of what is switched on in the server, named the way members reach it (`/mod`, `/money`, `/me`... and the commands that stand alone).
 - **Plural proxy.** When a proxied message cannot be sent (the bot lacks Manage Webhooks in that channel, a picture link Discord refuses, and so on), the channel now gets a short note saying why, at most once in five minutes, and the member's own message is left alone. Before, the reason only went to the Logs page and nothing visibly happened.
 
 ## Games: no more "didn't respond in time", and windows that go away
@@ -133,21 +223,21 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 - **Private game windows now go away.** Private messages were already taken down after a while with nobody pressing anything, but only if they had no file attached, and game windows carry their picture as a file, so they never went. Pictures no longer count; exports and transcripts still stay. The wait is now 5 minutes by default (Settings > Private messages go away) and each press starts it again.
 - Private game windows have a **Close** button that takes them down at once.
 
-## Licences carry over, and the move from Good Boy 3 happens by itself
-- **Licences.** Good Boy 4 reads the same licence keys as Good Boy 3 (same public key, same rules: one bot, can be cancelled, can end). A key in Good Boy 3's settings is taken over once; Settings > Licence shows who it is for and what it unlocks, and lets you paste or remove one and check the cancelled list. Your bot's own name, picture and banner live on Discord and stay as they are because the bot and token stay the same.
-- **The move.** The last Good Boy 3 shows a card, "Good Boy 4 is here", with what it is, a 5-minute countdown and a button to start sooner. Then it backs up your data, downloads Good Boy 4 and checks its checksum, stops the bot (only one program may use a token at a time), hands over the token and licence in a file that Good Boy 4 reads once and deletes, starts Good Boy 4, waits for it to say it is running, and removes Good Boy 3. If Good Boy 4 does not come up, it is stopped, the handover is deleted and Good Boy 3 starts again as it was, then tries again the next day. The backup is kept for 14 days.
-- The "From Good Boy 3" page is gone from the menu; the move no longer needs anyone to open it.
+## Licences carry over, and the move from version 3 happens by itself
+- **Licences.** Version 4 reads the same licence keys as version 3 (same public key, same rules: one bot, can be cancelled, can end). A key in version 3's settings is taken over once; Settings > Licence shows who it is for and what it unlocks, and lets you paste or remove one and check the cancelled list. Your bot's own name, picture and banner live on Discord and stay as they are because the bot and token stay the same.
+- **The move.** The last 3.x release shows a card saying version 4 is here, with what it is, a 5-minute countdown and a button to start sooner. Then it backs up your data, downloads version 4 and checks its checksum, stops the bot (only one program may use a token at a time), hands over the token and licence in a file that version 4 reads once and deletes, starts version 4, waits for it to say it is running, and removes version 3. If version 4 does not come up, it is stopped, the handover is deleted and version 3 starts again as it was, then tries again the next day. The backup is kept for 14 days.
+- The "From version 3" page is gone from the menu; the move no longer needs anyone to open it.
 
 ## Pixel pictures and new image quotes
 - **Image quotes were redrawn in the pixel look**: a pixel frame, the speaker's picture as pixel art fading into the dark, the words in a pixel font with a text cursor, and the name, handle and date. Still, "motion" (a light band steps across the picture) and animated-profile-picture quotes all keep working.
 - **Every character shows.** The pixel fonts are used wherever they have the character; anything else (fancy-letter names like 𝓚𝓪𝓲, other scripts such as Chinese, Japanese, Korean, Cyrillic and Arabic, symbols and emoji) is drawn in the computer's own fonts, one run at a time, so one emoji never changes the font of the whole line. Custom server emoji read as `:name:`.
 - **Pictures in quotes.** If the quoted message has a picture, it is shown as pixel art under the words.
 - **No quoting yourself.** `/quote` and the right-click commands tell people to ask someone else. Settings > Quotes > "Let members quote their own messages" turns that around.
-- **Pixel profile pictures everywhere the bot draws them**: rank cards (animated ones keep one set of colours so they do not shimmer) and family trees, as well as quotes. Colours are picked from each picture, so people stay recognisable. Each has a switch (Community > "Draw profile pictures as pixel art", Family, Quotes) so a server can keep its original pictures.
+- **Pixel profile pictures everywhere the bot draws them**: rank cards (animated ones keep one set of colors so they do not shimmer) and family trees, as well as quotes. Colors are picked from each picture, so people stay recognisable. Each has a switch (Community > "Draw profile pictures as pixel art", Family, Quotes) so a server can keep its original pictures.
 
 ## The dashboard on phones
-- A web version of the dashboard that also installs as an app on iPhone and Android (Settings > Phone and web). People sign in with Discord: the person who runs the bot, and anyone with Manage Server (their own servers only). Tokens and the move from Good Boy 3 stay on the computer. On a web host, set GOODBOY_WEB_ADDRESS (and GOODBOY_WEB_PORT).
-- New pages: Permissions (who may use each command, by role) and Lists (giveaways, custom commands, top inviters, counting games, backups), plus Role menus, Check-up and From Good Boy 3.
+- A web version of the dashboard that also installs as an app on iPhone and Android (Settings > Phone and web). People sign in with Discord: the person who runs the bot, and anyone with Manage Server (their own servers only). Tokens and the move from version 3 stay on the computer. On a web host, set GOODBOY_WEB_ADDRESS (and GOODBOY_WEB_PORT).
+- New pages: Permissions (who may use each command, by role) and Lists (giveaways, custom commands, top inviters, counting games, backups), plus Role menus, Check-up and From version 3.
 
 ## Tickets on the dashboard
 - Each ticket shows who opened it, who it is about (for reports), how urgent it is (urgent, high, normal, low) and which moderator has it. Open one to read the conversation and answer from the page.
@@ -175,20 +265,20 @@ Good Boy got rebuilt from the ground up, so it should be quicker and steadier. E
 - Rank cards: the level-up "show rank" picture now waits for the member's profile picture instead of showing initials, and members with an animated profile picture get an animated card.
 - The prototype notices and the "Project Patina" name are gone from the program, the window, the installer names and the bot's Discord status.
 
-## More of Good Boy 3 (music, suggestions, giveaways)
+## More from version 3 (music, suggestions, giveaways)
 - Music links from Spotify, Apple Music, Deezer, Pandora, Tidal, Amazon Music, Napster, Qobuz, Shazam and others now work, as songs, albums, playlists (and artists' top songs on Spotify/Deezer). Each song is found on YouTube when it plays. Share links (spotify.link, link.deezer.com, ...) are followed. Any other page that names a song is read too. YouTube, SoundCloud, Bandcamp and the rest still go through yt-dlp. Pandora pages are only readable from the words in the link, so Pandora playlists and stations are not supported.
 - The launcher's Music page has a switch for music sites (the same setting as the 🔗 button in Discord). It is per server.
 - Fixed: Add music in Discord ("the bot couldn't respond": a popup label over Discord's 45-character limit, now fitted everywhere) and adding a found song to a playlist in the launcher.
 - Music sound filters (bass boost, nightcore, slowed) and radio reconnect. `/music volume` moved to `/music sound volume` next to `/music sound filter`.
 - Suggestions open a discussion thread; announcements and parties warn when their role cannot be pinged; giveaways skip people who left.
 
-## Moving over from Good Boy 3, safely
-- New launcher page **From Good Boy 3**: copy your Good Boy 3 data (again any time; what Good Boy 4 had is set aside in `before-recopy`, never deleted), check the copy table by table, then switch over with two safety ticks. Going back is stopping Good Boy 4 and opening Good Boy 3.
+## Moving over from version 3, safely
+- New launcher page **From version 3**: copy your version 3 data (again any time; what Good Boy had is set aside in `before-recopy`, never deleted), check the copy table by table, then switch over with two safety ticks. Going back is stopping Good Boy and opening version 3 again.
 
 ## Launcher and tools (since 4.0.0-dev.7)
 
-- **Launcher pages:** Members, Inactive, Moderation (with warn, time out, kick and ban), Tickets, AutoMod, Logs, Music, Modules, Settings and Help, in the same order and names as the Good Boy 3 dashboard.
-- **Music** is the Spotify-style page from Good Boy 3.1: library, search, playlists, queue and player bar. It plays through the running bot, searches music sites and imports playlists with yt-dlp, and keeps the saved Good Boy 3 playlists.
+- **Launcher pages:** Members, Inactive, Moderation (with warn, time out, kick and ban), Tickets, AutoMod, Logs, Music, Modules, Settings and Help, in the same order and names as the version 3 dashboard.
+- **Music** is the Spotify-style page from version 3.1: library, search, playlists, queue and player bar. It plays through the running bot, searches music sites and imports playlists with yt-dlp, and keeps the saved version 3 playlists.
 - **Inactive members:** members who never spoke can be listed sooner, veterans wait twice as long, people stuck behind verification are caught, `/stats keep` protects someone, the list can be filtered and exported, and the monthly review can remove people by itself (off by default; only members already sent the "we miss you" message, never staff or kept members, never more than a set number). A record of who was removed is kept.
 - **Trivia:** about 2,580 questions in 14 categories.
 - Team reminders warn when a role cannot be pinged.
@@ -203,10 +293,10 @@ members, the rest goes to the admin channel.
 
 ## 4.0.0-dev.7
 
-**Good Boy 3, rebuilt to be faster**
+**Good Boy, rebuilt to be faster**
 
 <!-- members -->
 the bot got a big under-the-hood upgrade. everything you know works the same, just quicker
 <!-- /members -->
 
-- Every Good Boy 3 module is being carried over one to one, with the same commands, wording and saved data.
+- Every version 3 module is being carried over one to one, with the same commands, wording and saved data.

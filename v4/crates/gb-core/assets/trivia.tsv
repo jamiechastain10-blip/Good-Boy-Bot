@@ -1000,7 +1000,7 @@ animals	How many legs does a spider have?	Eight	Six	Ten	Twelve
 animals	How many legs does an insect have?	Six	Four	Eight	Ten
 animals	Which sea creature has eight arms?	Octopus	Starfish	Jellyfish	Crab
 animals	Which animal is the national bird of the United States?	Bald eagle	Golden eagle	Turkey	Hawk
-animals	What colour is a polar bear's skin?	Black	White	Pink	Grey
+animals	What color is a polar bear's skin?	Black	White	Pink	Grey
 animals	Which animal produces wool?	Sheep	Cow	Goat	Pig
 animals	Which animal lays the largest egg?	Ostrich	Emu	Albatross	Penguin
 animals	Which bird is a symbol of peace?	Dove	Swan	Eagle	Owl
@@ -1016,7 +1016,7 @@ animals	Which bird is famous for mimicking human speech?	Parrot	Sparrow	Robin	Pi
 animals	What is the largest species of penguin?	Emperor penguin	King penguin	Adelie penguin	Gentoo penguin
 animals	Which ocean animal is known for its tusk-like tooth?	Narwhal	Dolphin	Orca	Walrus
 animals	Which animal is the largest member of the deer family?	Moose	Elk	Reindeer	Red deer
-animals	Which animal can change colour to blend in?	Chameleon	Gecko	Iguana	Toad
+animals	Which animal can change color to blend in?	Chameleon	Gecko	Iguana	Toad
 animals	What is a female swan called?	Pen	Hen	Cow	Doe
 animals	What is a male swan called?	Cob	Tom	Buck	Jack
 animals	What is a female deer called?	Doe	Hind only	Sow	Ewe
@@ -1299,20 +1299,20 @@ general	How many degrees are in a circle?	360	180	270	90
 general	How many players are on a basketball team on court?	Five	Six	Seven	Four
 general	How many strings does a violin have?	Four	Five	Six	Three
 general	How many keys are on a standard piano?	88	76	92	100
-general	How many colours are in the rainbow?	Seven	Six	Five	Eight
+general	How many colors are in the rainbow?	Seven	Six	Five	Eight
 general	How many letters are in the English alphabet?	26	24	25	28
 general	How many vowels are in the English alphabet (a, e, i, o, u)?	Five	Four	Six	Seven
 general	What is the smallest prime number?	Two	One	Three	Zero
 general	What is the next number: 1, 1, 2, 3, 5, 8?	13	11	12	10
 general	Which is heavier: a kilogram of feathers or a kilogram of steel?	They weigh the same	Steel	Feathers	It depends
-general	What colour do you get by mixing red and white?	Pink	Orange	Purple	Brown
-general	What colour do you get by mixing red and blue?	Purple	Green	Orange	Brown
-general	What colour do you get by mixing red and yellow?	Orange	Green	Purple	Pink
-general	What colour do you get by mixing yellow and blue?	Green	Orange	Purple	Brown
-general	What colour do you get by mixing black and white?	Grey	Brown	Pink	Silver
-general	Which colour is on top of a traffic light?	Red	Green	Yellow	Blue
-general	What colour is a ripe banana?	Yellow	Green	Red	Orange
-general	What colour are most school buses in the US?	Yellow	Blue	Green	Red
+general	What color do you get by mixing red and white?	Pink	Orange	Purple	Brown
+general	What color do you get by mixing red and blue?	Purple	Green	Orange	Brown
+general	What color do you get by mixing red and yellow?	Orange	Green	Purple	Pink
+general	What color do you get by mixing yellow and blue?	Green	Orange	Purple	Brown
+general	What color do you get by mixing black and white?	Grey	Brown	Pink	Silver
+general	Which color is on top of a traffic light?	Red	Green	Yellow	Blue
+general	What color is a ripe banana?	Yellow	Green	Red	Orange
+general	What color are most school buses in the US?	Yellow	Blue	Green	Red
 general	What is the longest day of the year in the northern hemisphere called?	Summer solstice	Winter solstice	Spring equinox	Autumn equinox
 general	Which month is the shortest?	February	April	June	September
 general	Which month comes after August?	September	July	October	November
@@ -1496,7 +1496,7 @@ food	What is the Middle Eastern chickpea fritter called?	Falafel	Kebab	Kofta	Sha
 food	What is the name of the Italian cured ham?	Prosciutto	Salami	Pancetta	Mortadella
 food	What is the name of the Italian dessert with coffee-soaked biscuits?	Tiramisu	Panna cotta	Cannoli	Gelato
 food	What is the French dessert with a burnt sugar top?	Creme brulee	Mousse	Eclair	Macaron
-food	What is the colourful French sandwich cookie called?	Macaron	Meringue	Madeleine	Profiterole
+food	What is the colorful French sandwich cookie called?	Macaron	Meringue	Madeleine	Profiterole
 food	What is a baguette?	A long French loaf	A round Italian roll	A German pretzel	A flat Greek bread
 food	What is the main ingredient in a classic omelette?	Eggs	Flour	Potato	Cheese
 food	What is the main ingredient in mayonnaise?	Egg yolk and oil	Cream	Mustard	Butter
@@ -1509,7 +1509,7 @@ food	What is the main ingredient of a Caesar salad's greens?	Romaine lettuce	Spi
 food	What is the main ingredient in a BLT sandwich filling?	Bacon, lettuce, tomato	Beef, lettuce, tomato	Bread, lettuce, turkey	Butter, lettuce, tuna
 food	What does the "P" in PB&J stand for?	Peanut	Pecan	Pistachio	Pumpkin
 food	What flavour is the herb basil used in?	Pesto	Gazpacho	Hummus	Guacamole
-food	What colour is wasabi?	Green	Red	Yellow	White
+food	What color is wasabi?	Green	Red	Yellow	White
 food	What do you call cooking food slowly in water just below boiling?	Simmering	Frying	Roasting	Grilling
 food	What do you call cooking food by dry heat in an oven?	Baking	Poaching	Steaming	Simmering
 food	What do you call cooking in hot oil in a pan?	Frying	Poaching	Steaming	Baking
@@ -1988,10 +1988,10 @@ games	Which game features Pyramid Head?	Silent Hill	Resident Evil	Dead Space	Fat
 games	Which game features a hero called Mega Man?	Mega Man	Contra	Castlevania	Metal Slug
 games	Which game features Simon Belmont?	Castlevania	Contra	Mega Man	Ninja Gaiden
 games	Which game features cats and Persona-style teens?	Persona	Fire Emblem	Dragon Quest	Digimon
-games	What colour is Sonic the Hedgehog?	Blue	Red	Green	Yellow
-games	What colour is Mario's hat?	Red	Green	Blue	Yellow
-games	What colour is Luigi's hat?	Green	Red	Blue	Purple
-games	What colour is Yoshi?	Green	Red	Blue	Pink
+games	What color is Sonic the Hedgehog?	Blue	Red	Green	Yellow
+games	What color is Mario's hat?	Red	Green	Blue	Yellow
+games	What color is Luigi's hat?	Green	Red	Blue	Purple
+games	What color is Yoshi?	Green	Red	Blue	Pink
 games	What is the in-game currency in Fortnite?	V-Bucks	Robux	Coins	Gems
 games	What is the in-game currency in Roblox?	Robux	V-Bucks	Gold	Gems
 games	What is the in-game currency in Animal Crossing?	Bells	Rupees	Coins	Gil
@@ -2258,10 +2258,10 @@ science	What is it called when a solid turns directly into a gas?	Sublimation	Ev
 science	What is the state of matter with no fixed shape or volume?	Gas	Liquid	Solid	Crystal
 science	What is the fourth state of matter?	Plasma	Steam	Ice	Liquid crystal
 science	What do we call the bending of light as it passes through water?	Refraction	Reflection	Diffraction	Absorption
-science	Which colour of light has the longest wavelength we can see?	Red	Violet	Green	Blue
-science	Which colour of light has the shortest wavelength we can see?	Violet	Red	Yellow	Green
-science	What are the three primary colours of light?	Red, green, blue	Red, yellow, blue	Cyan, magenta, yellow	Red, green, yellow
-science	What are the three primary pigment colours (traditional art)?	Red, yellow, blue	Red, green, blue	Cyan, magenta, black	Orange, green, purple
+science	Which color of light has the longest wavelength we can see?	Red	Violet	Green	Blue
+science	Which color of light has the shortest wavelength we can see?	Violet	Red	Yellow	Green
+science	What are the three primary colors of light?	Red, green, blue	Red, yellow, blue	Cyan, magenta, yellow	Red, green, yellow
+science	What are the three primary pigment colors (traditional art)?	Red, yellow, blue	Red, green, blue	Cyan, magenta, black	Orange, green, purple
 science	What type of wave is sound?	Longitudinal	Transverse	Electromagnetic	Gamma
 science	What can sound NOT travel through?	A vacuum	Water	Steel	Air
 science	What is the study of motion and forces called?	Mechanics	Optics	Acoustics	Thermodynamics
@@ -2284,7 +2284,7 @@ science	What is the symbol for the speed of light in physics?	c	v	s	l
 science	What is Newton's second law?	F = ma	E = mc squared	V = IR	P = mv
 science	Which equation did Einstein make famous?	E = mc2	F = ma	V = IR	PV = nRT
 science	What does Ohm's law link voltage with?	Current and resistance	Mass and speed	Heat and pressure	Light and sound
-science	How many colours are traditionally in a rainbow?	Seven	Five	Six	Eight
+science	How many colors are traditionally in a rainbow?	Seven	Five	Six	Eight
 tech	What does CPU stand for?	Central Processing Unit	Computer Personal Unit	Central Program Utility	Core Processing Unit
 tech	What does RAM stand for?	Random Access Memory	Read Access Memory	Rapid Active Memory	Run Application Memory
 tech	What does GPU stand for?	Graphics Processing Unit	General Processing Unit	Game Power Unit	Graphic Program Utility
@@ -2471,8 +2471,8 @@ sports	What is a score of zero called in cricket for a batter?	Duck	Love	Nil	Zil
 sports	What is a perfect score in ten-pin bowling?	300	200	250	100
 sports	What is the maximum break in snooker?	147	180	155	100
 sports	What is the maximum score with three darts?	180	170	201	150
-sports	What colour is the centre of an archery target?	Gold	Red	Blue	Black
-sports	What colour jersey does the Tour de France leader wear?	Yellow	Green	Red	White
+sports	What color is the centre of an archery target?	Gold	Red	Blue	Black
+sports	What color jersey does the Tour de France leader wear?	Yellow	Green	Red	White
 sports	Which sport does the Super Bowl belong to?	American football	Baseball	Basketball	Ice hockey
 sports	Which trophy is awarded in the NHL?	Stanley Cup	Lombardi Trophy	Larry O'Brien Trophy	Commissioner's Trophy
 sports	Which trophy is awarded in the NFL?	Lombardi Trophy	Stanley Cup	Vince's Cup	Heisman
@@ -2500,8 +2500,8 @@ sports	Which martial art comes from Korea?	Taekwondo	Karate	Kung fu	Judo
 sports	Which martial art uses a sword made of bamboo?	Kendo	Karate	Aikido	Jujutsu
 sports	What do you call the person who officiates a soccer match?	Referee	Umpire	Judge	Marshal
 sports	What do you call the person who officiates a baseball game?	Umpire	Referee	Judge	Marshal
-sports	What colour is the card for a sending-off in soccer?	Red	Yellow	Green	Blue
-sports	What colour is the card for a caution in soccer?	Yellow	Red	Green	Blue
+sports	What color is the card for a sending-off in soccer?	Red	Yellow	Green	Blue
+sports	What color is the card for a caution in soccer?	Yellow	Red	Green	Blue
 sports	How long is a standard soccer match (without extra time)?	90 minutes	60 minutes	80 minutes	120 minutes
 sports	How many minutes is a standard NBA quarter?	12	10	15	8
 sports	How many innings are in a standard baseball game?	Nine	Seven	Eleven	Five

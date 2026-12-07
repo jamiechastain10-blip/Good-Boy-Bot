@@ -1,4 +1,4 @@
-# Good Boy 4 (in development)
+# Good Boy (version 4 and newer)
 
 The Rust rebuild of Good Boy. This folder is private work in progress: it is left out of public releases
 (`.gitattributes` marks it `export-ignore`) until v4 is ready.
@@ -7,10 +7,10 @@ The Rust rebuild of Good Boy. This folder is private work in progress: it is lef
 
 | Part | What it does | State |
 |---|---|---|
-| `crates/gb-data` | Opens the same `eclipse.db` Good Boy 3 writes, with the same tables and values. Brings a 3.x install's data across by copying it. | Working, tested against data written by the real 3.x code |
+| `crates/gb-data` | Opens the same `eclipse.db` version 3 writes, with the same tables and values. Brings a 3.x install's data across by copying it. | Working, tested against data written by the real 3.x code |
 | Leaderboards for big servers | The top 10 and a member's place come from an index, tested with 60,000 members. | Working |
 | `crates/gb-cli` | The `goodboy` command with no window (for web hosts): first run, `run`, `data check`, `data find`, `data import`. | Working |
-| `crates/gb-core` | The bot's rules with no Discord in them: settings held in memory, cards, and eleven modules: levels, money, moderation (warn, timeout, kick, ban, timed bans, purge, history, AutoMod, a server's own strike ladder, server logs), welcome and goodbye messages, role menus, tickets (the core loop), reminders, giveaways, custom commands, counting and word chain, and fun. Permissions follow Good Boy 3's rules. | Working, tested on 3.x data; 3.x reads back what v4 writes |
+| `crates/gb-core` | The bot's rules with no Discord in them: settings held in memory, cards, and eleven modules: levels, money, moderation (warn, timeout, kick, ban, timed bans, purge, history, AutoMod, a server's own strike ladder, server logs), welcome and goodbye messages, role menus, tickets (the core loop), reminders, giveaways, custom commands, counting and word chain, and fun. Permissions follow version 3's rules. | Working, tested on 3.x data; 3.x reads back what v4 writes |
 | `crates/gb-discord` | The connection to Discord (twilight): turns Discord's events into the core's events and carries out its actions. `goodboy run <data folder>`. | Compiles and its conversions are tested. **Not yet run against real Discord** |
 | Other modules (music, games, AutoMod and logs, welcome, roles and the rest) | | Not started |
 | `crates/gb-host` | What a program hosting the bot needs: folders, first run, the token and client secret in the system's credential store, start/stop, and the desk (everything the launcher's screens can ask for). | Working, tested without a window |
@@ -28,12 +28,12 @@ The Rust rebuild of Good Boy. This folder is private work in progress: it is lef
 
 ```
 cd v4
-cargo test        # needs Node 22+: the tests make real Good Boy 3 data with the 3.x code
+cargo test        # needs Node 22+: the tests make real version 3 data with the 3.x code
 cargo build --release
 target/release/goodboy data check <folder with eclipse.db>
 ```
 
-See `docs/HANDOVER.md` for how every existing Good Boy 3 app gets v4 and keeps its data, and
+See `docs/HANDOVER.md` for how every existing version 3 app gets version 4 and keeps its data, and
 `docs/SCALE-AND-HOSTING.md` for the big-server and web-hosting requirements.
 
 ## Trying the games without Discord

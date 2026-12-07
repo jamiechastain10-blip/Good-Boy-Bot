@@ -104,7 +104,8 @@ impl Token {
 pub fn popup(spec: &CommandSpec, sub: Option<&str>, owner: &str, page: usize, draft: &str) -> Action {
     let opts = leaf_options(spec, sub);
     let pages = page_count(opts);
-    let mut title = format!("/{}", [Some(spec.name), sub].into_iter().flatten().collect::<Vec<_>>().join(" "));
+    // titled the way it is typed: /mod ban, /staff ticket type-add
+    let mut title = match sub { Some(s) => crate::folds::part_path(spec.name, s), None => crate::folds::path(spec.name) };
     if pages > 1 { title.push_str(&format!(" ({} of {pages})", page + 1)); }
     let id = Token { step: "s".into(), owner: owner.into(), name: spec.name.into(), sub: sub.map(str::to_string), page, draft: draft.into() }.pack();
     Action::Form { id, title: truncate(&title, 45), fields: fields_for(page_of(opts, page)) }
@@ -180,7 +181,10 @@ pub fn read_answers(opts: &[Opt], raw: &BTreeMap<String, String>, members: &[Mem
 pub fn ask(ev: &CommandEvent) -> Option<Action> {
     if ev.from_form || !ev.args.is_empty() || ev.target.is_some() || owns_popup(&ev.name, ev.sub.as_deref()) { return None; }
     let spec = commands().find(|c| c.name == ev.name)?;
-    if leaf_options(spec, ev.sub.as_deref()).is_empty() { return None; }
+    let opts = leaf_options(spec, ev.sub.as_deref());
+    // nothing to ask, or only optional boxes: those are offered in Discord's command bar, and left empty the command
+    // runs as it is (`/rank` shows your own level, `/help` lists everything)
+    if opts.is_empty() || opts.iter().all(|o| !o.required) { return None; }
     Some(popup(spec, ev.sub.as_deref(), &ev.member.id, 0, "-"))
 }
 
