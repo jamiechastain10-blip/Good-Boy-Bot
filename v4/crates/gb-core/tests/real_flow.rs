@@ -43,10 +43,7 @@ fn run(bot: &Bot, guild: &str, who: &Member, name: &str, sub: Option<&str>) -> O
     let place = Place::channel(CH);
     // reach it: its group's menu when it is folded, else the command itself (with its part, as Discord sends it)
     let mut out = match gb_core::folds::group_of(name) {
-        Some(group) => {
-            let menu = bot.on_command(&CommandEvent { guild: guild.into(), place: place.clone(), member: who.clone(), name: group.into(), sub: gb_core::folds::sub_for(name, sub), at_ms: AT, ..Default::default() }, &names, &mut roll);
-            menu
-        }
+        Some(group) => bot.on_command(&CommandEvent { guild: guild.into(), place: place.clone(), member: who.clone(), name: group.into(), sub: gb_core::folds::sub_for(name, sub), at_ms: AT, ..Default::default() }, &names, &mut roll),
         None => bot.on_command(&CommandEvent { guild: guild.into(), place: place.clone(), member: who.clone(), name: name.into(), sub: sub.map(str::to_string), at_ms: AT, ..Default::default() }, &names, &mut roll),
     };
     if let Some(why) = bad(&out) { return Some(why); }

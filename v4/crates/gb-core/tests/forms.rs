@@ -57,7 +57,7 @@ fn whole_numbers_are_checked_like_good_boy_3() {
     // /fun dice runs straight away (its boxes are optional and sit in the command bar); its popup still checks numbers
     assert!(matches!(run(&bot, "fun", Some("dice"))[0], Action::Reply { .. }), "an optional-only command runs without a popup");
     let spec = gb_core::bot::commands().find(|c| c.name == "fun").unwrap();
-    let out = vec![gb_core::forms::popup(spec, Some("dice"), &kai().id, 0, "-")];
+    let out = [gb_core::forms::popup(spec, Some("dice"), &kai().id, 0, "-")];
     let Action::Form { id, fields, .. } = &out[0] else { panic!() };
     assert_eq!(fields[0].placeholder.as_deref(), Some("1 to 10"));
     assert!(said(&submit(&bot, &kai(), id, &[("count", "2.5")], vec![])[0]).contains("**Count** must be a whole number."));
