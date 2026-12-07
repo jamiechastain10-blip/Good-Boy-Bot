@@ -17,9 +17,13 @@ const ON_OFF: &[(&str, &str)] = &[("Turn on", "on"), ("Turn off", "off")];
 const QUIET: &[(&str, &str)] = &[("Quiet in this channel", "quiet"), ("Working in this channel again", "active")];
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec { name: "health", about: "How the bot is doing in this server (admins)", module: MODULE, options: &[], subs: &[] },
+    CommandSpec { name: "features", about: "See every feature, or turn one on or off (admins)", module: MODULE, options: &[
+        Opt { name: "feature", about: "Which feature, for example levels, money or tickets (empty: list them all)", takes: Takes::Text, required: false },
+        Opt { name: "state", about: "On or off", takes: Takes::Choice(ON_OFF), required: false },
+    ], subs: &[] },
     CommandSpec { name: "modules", about: "Every feature, and which ones are on here (admins)", module: MODULE, options: &[], subs: &[] },
     CommandSpec { name: "module", about: "Turn a feature on or off (admins)", module: MODULE, options: &[
-        Opt { name: "module", about: "Which feature, for example levels, money or tickets (see /modules)", takes: Takes::Text, required: true },
+        Opt { name: "module", about: "Which feature, for example levels, money or tickets (see /server features)", takes: Takes::Text, required: true },
         Opt { name: "state", about: "On or off", takes: Takes::Choice(ON_OFF), required: true },
     ], subs: &[] },
     CommandSpec { name: "channel", about: "Choose which features stay quiet in this channel (admins)", module: MODULE, options: &[
@@ -72,6 +76,18 @@ impl Bot {
         if !staff(ev) { return private("Only server admins (Manage Server) can use that."); }
         let g = &ev.guild;
         match ev.name.as_str() {
+            // /server features: the list, or one switched on or off (it does what /modules and /module did)
+            "features" => {
+                let picked = ev.args.get("feature").map(|s| s.trim()).filter(|s| !s.is_empty());
+                let Some(feature) = picked else { return self.info_command(&CommandEvent { name: "modules".into(), ..ev.clone() }) };
+                let mut args = ev.args.clone();
+                args.insert("module".into(), feature.to_string());
+                if !args.contains_key("state") {
+                    let Some(m) = find_module(feature) else { return private("I don't know that feature. `/server features` lists them all."); };
+                    return private(format!("{} **{}** is {} here.\n-# {}\n-# Turn it {} with `/server features feature:{} state:{}`.", if self.module_on(g, m.id) { "✅" } else { "⬜" }, m.name, if self.module_on(g, m.id) { "on" } else { "off" }, m.about, if self.module_on(g, m.id) { "off" } else { "on" }, m.id, if self.module_on(g, m.id) { "Off" } else { "On" }));
+                }
+                self.info_command(&CommandEvent { name: "module".into(), args, ..ev.clone() })
+            }
             "health" => {
                 let on: Vec<&str> = MODULES.iter().filter(|m| self.module_on(g, m.id)).map(|m| m.name).collect();
                 let tick = |b: bool| if b { "✅" } else { "❌" };
@@ -89,10 +105,10 @@ impl Bot {
                 let rows: Vec<String> = MODULES.iter().map(|m| format!("{} **{}** `{}`", if self.module_on(g, m.id) { "✅" } else { "⬜" }, m.name, m.id)).collect();
                 let mut card = Card::new(Area::General).title("Features").private();
                 for chunk in rows.chunks(18) { card = card.line(chunk.join("\n")); }
-                vec![Action::Reply { card: card.line("-# Turn one on or off with `/module`, change its settings with `/config`, or use the dashboard.") }]
+                vec![Action::Reply { card: card.line("-# Turn one on or off with `/server features`, change its settings with `/server config`, or use the dashboard.") }]
             }
             "module" => {
-                let Some(m) = ev.args.get("module").and_then(|t| find_module(t)) else { return private("I don't know that feature. `/modules` lists them all."); };
+                let Some(m) = ev.args.get("module").and_then(|t| find_module(t)) else { return private("I don't know that feature. `/server features` lists them all."); };
                 let on = matches!(ev.args.get("state").map(String::as_str), Some("on" | "true" | "yes"));
                 if self.module_on(g, m.id) == on { return private(format!("**{}** is already {}.", m.name, if on { "on" } else { "off" })); }
                 match self.set_module(g, m.id, on, ev.at_ms) {
@@ -104,9 +120,9 @@ impl Bot {
                 let here = ev.place.base().to_string();
                 let Some(text) = ev.args.get("module").map(|s| s.trim()).filter(|s| !s.is_empty()) else {
                     let quiet: Vec<&str> = MODULES.iter().filter(|m| ev.place.is_in(&self.settings.off_channels(g, m.id))).map(|m| m.name).collect();
-                    return private(if quiet.is_empty() { "Every feature that is on works in this channel. Make one quiet here with `/channel module:<name> state:Quiet`.".to_string() } else { format!("Quiet in this channel (or its category): {}.", quiet.join(", ")) });
+                    return private(if quiet.is_empty() { "Every feature that is on works in this channel. Make one quiet here with `/server channel module:<name> state:Quiet`.".to_string() } else { format!("Quiet in this channel (or its category): {}.", quiet.join(", ")) });
                 };
-                let Some(m) = find_module(text) else { return private("I don't know that feature. `/modules` lists them all."); };
+                let Some(m) = find_module(text) else { return private("I don't know that feature. `/server features` lists them all."); };
                 let quiet = ev.args.get("state").map(String::as_str) != Some("active");
                 let mut list = self.settings.off_channels(g, m.id);
                 if quiet { if !list.contains(&here) { list.push(here.clone()); } } else { list.retain(|c| c != &here); }
@@ -116,9 +132,9 @@ impl Bot {
             }
             "config" => {
                 let Some(text) = ev.args.get("module").map(|s| s.trim()).filter(|s| !s.is_empty()) else {
-                    return private(format!("Pick a feature: `/config module:<name>`. Features with settings: {}.", MODULES.iter().filter(|m| !self.settings.defs(m.id).is_empty()).map(|m| format!("`{}`", m.id)).collect::<Vec<_>>().join(" ")));
+                    return private(format!("Pick a feature: `/server config module:<name>`. Features with settings: {}.", MODULES.iter().filter(|m| !self.settings.defs(m.id).is_empty()).map(|m| format!("`{}`", m.id)).collect::<Vec<_>>().join(" ")));
                 };
-                let Some(m) = find_module(text) else { return private("I don't know that feature. `/modules` lists them all."); };
+                let Some(m) = find_module(text) else { return private("I don't know that feature. `/server features` lists them all."); };
                 let defs = self.settings.defs(m.id);
                 if defs.is_empty() { return private(format!("**{}** has no settings to change here.", m.name)); }
                 if let Some(key) = ev.args.get("setting").map(|s| s.trim()).filter(|s| !s.is_empty()) {

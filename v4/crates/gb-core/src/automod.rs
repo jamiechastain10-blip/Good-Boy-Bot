@@ -21,6 +21,7 @@ pub const RULES: &[Rule] = &[
     rule("spam", "Spam (too many messages too fast)", Some("automodSpam"), Some("spamMaxMessages"), "spamAction"),
     rule("words", "Word filter", Some("automodWords"), None, "wordsAction"),
     rule("links", "Links and invites", Some("automodLinks"), None, "linksAction"),
+    rule("invites", "Server invites only (other links are fine)", Some("automodInvites"), None, "invitesAction"),
     rule("mentions", "Mass mentions", None, Some("maxMentions"), "mentionsAction"),
     rule("repeat", "Repeated messages", Some("automodRepeat"), Some("repeatMax"), "repeatAction"),
     rule("caps", "Too many capital letters", Some("automodCaps"), Some("capsPercent"), "capsAction"),
@@ -136,6 +137,18 @@ pub fn link_hosts(text: &str) -> Vec<String> {
 pub fn domain_allowed(host: &str, allowed: &[String]) -> bool {
     let host = host.to_lowercase();
     allowed.iter().any(|a| { let a = a.to_lowercase(); let a = a.strip_prefix("www.").unwrap_or(&a); host == a || host.ends_with(&format!(".{a}")) })
+}
+static INVITE_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:discord\.gg|discord(?:app)?\.com/invite)/([\w-]+)").unwrap());
+/// Every invite code in a message.
+pub fn invite_codes(text: &str) -> Vec<String> { INVITE_CODE.captures_iter(text).map(|c| c[1].to_string()).collect() }
+/// The code of one invite link (or None when it is not one).
+pub fn invite_code(link: &str) -> Option<&str> { INVITE_CODE.captures(link).and_then(|c| c.get(1)).map(|m| m.as_str()) }
+/// As blocked_link, but invites that `fine` allows (the server's own, partners) don't count.
+pub fn blocked_link_except(text: &str, allowed: &[String], fine: &dyn Fn(&str) -> bool) -> Option<String> {
+    let codes = invite_codes(text);
+    if codes.is_empty() || codes.iter().any(|c| !fine(c)) { return blocked_link(text, allowed); }
+    // only allowed invites: take them out, then check the other links
+    blocked_link(&INVITE_CODE.replace_all(text, ""), allowed)
 }
 /// The first linked site that is not allowed, or "a server invite".
 pub fn blocked_link(text: &str, allowed: &[String]) -> Option<String> {

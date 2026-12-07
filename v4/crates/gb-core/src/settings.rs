@@ -116,7 +116,7 @@ pub enum SettingsError {
     NotId(&'static str),
     #[error("Choose one of: {0}")]
     NotChoice(String),
-    #[error("\"{0}\" is not a colour. Use a code like #5865F2.")]
+    #[error("\"{0}\" is not a color. Use a code like #5865F2.")]
     NotColour(&'static str),
     #[error("Lists are limited to 100 entries of up to 200 characters.")]
     BadList,
