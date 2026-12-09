@@ -293,7 +293,7 @@
   function barChart(bits, label, ends, colour) {
     const top = Math.max(1, ...bits.map((b) => b.value || 0));
     return [h('div', { class: 'modchart', style: `--n:${bits.length}`, role: 'img', 'aria-label': label }, bits.map((b) => h('div', { class: 'modbar', title: b.tip },
-      h('div', { class: 'modstack', style: `height:${Math.round(((b.value || 0) / top) * 100)}%` }, b.value ? h('i', { style: `flex:1;background:${b.color || color || 'var(--accent)'}` }) : null)))),
+      h('div', { class: 'modstack', style: `height:${Math.round(((b.value || 0) / top) * 100)}%` }, b.value ? h('i', { style: `flex:1;background:${b.colour || colour || 'var(--accent)'}` }) : null)))),
     ends ? h('div', { class: 'modaxis muted small' }, ends.map((e) => h('span', {}, e))) : null];
   }
   /** How a whole splits into parts: a line per part with a bar, the count and its share. `rows`: [[label, count, colour?]]. */
@@ -302,7 +302,7 @@
     if (!all) return h('p', { class: 'muted' }, 'Nothing yet.');
     const top = Math.max(...rows.map((r) => r[1] || 0));
     return h('div', { class: 'spread' }, rows.map(([label, count, colour]) => h('div', { class: 'spreadrow', title: `${label}: ${Number(count).toLocaleString()} ${unit || ''} (${Math.round((count / all) * 100)}%)`.replace(/\s+\(/, ' (') },
-      h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${color ? `background:${colour}` : ''}` }) : null),
+      h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${colour ? `background:${colour}` : ''}` }) : null),
       h('b', {}, Number(count).toLocaleString()), h('span', { class: 'muted small' }, `${Math.round((count / all) * 100)}%`))));
   }
   /** One fact in a grid of facts: a small label, the number, and a line under it. */
@@ -2390,9 +2390,9 @@
     look: () => document.documentElement.dataset.look || 'pixel',
     setTheme: async (t) => { try { await call('prefs_set', { patch: { theme: t } }); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
     setLook: (v) => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); },
-    paid, coloursOn: () => !!(S.o && S.o.prefs.colors && S.o.prefs.colors.on && paid()),
+    paid, coloursOn: () => !!(S.o && S.o.prefs.colours && S.o.prefs.colours.on && paid()),
     setColours: (on) => setColours({ on }, on ? 'Your colors are on.' : 'Back to the regular colors.'),
-    colors: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
+    colours: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
     openLink: (url) => window.open(url, '_blank', 'noopener'),
     caseItems: (el) => (S.page === 'cases' && S.caseMenu ? S.caseMenu(el) : []),
     toast,

@@ -556,6 +556,15 @@ impl Bot {
             let _ = db.default_module(guild, module, true);
         }
     }
+    /// The bot was removed from this server, or the server was deleted: it leaves the server list. Its settings
+    /// and data stay, so adding the bot back picks up where it was.
+    pub fn on_left_server(&self, guild: &str) {
+        let _ = self.db.get().left_guild(guild);
+    }
+    /// The servers Discord says the bot is in as it connects. Any other server it knew was left while it was off.
+    pub fn on_server_list(&self, guilds: &[String]) {
+        let _ = self.db.get().keep_guilds(guilds);
+    }
     /// `/help`: what this server can use, the way members type it (`/mod ban`, `/rank`...). Only features that are
     /// switched on here are listed, staff tools only for staff, and a menu opens any section for the details.
     pub fn help(&self, guild: &str, member: &Member) -> Card {

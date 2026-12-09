@@ -1,5 +1,14 @@
 # Good Boy changes
 
+## 4.1.6
+<!-- members -->
+quick fix 🐾 the app works again (pages were showing "color is not defined"), and servers the bot was removed from, or that were deleted, leave the server list
+<!-- /members -->
+
+**The app works again.** After 4.1.5, Home, Members, Moderation, Tickets, Economy and other pages with charts showed "color is not defined" instead of the page. Fixed. Supporters' own colors and the right-click **Change my colors** entry work again too.
+
+**Deleted servers leave the server list.** A server the bot is removed from, or one that is deleted, now leaves the list in the app and dashboard straight away. One that went while the bot was off leaves the next time it starts. Its settings and data are kept, so adding the bot back picks up where it was.
+
 ## 4.1.5
 <!-- members -->
 commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/games slots` straight from the command bar (or just type "ban" and Discord finds it). no more menus inside menus. `/rank`, `/help` and `/leaderboard` answer right away instead of opening a form, and `/help` only shows what is turned on in your server. tickets now start from one **Make a ticket** button with a menu, and if you get banned you can appeal right from the DM. AutoMod can now block just invites to other servers (self-promo) while normal links stay fine
