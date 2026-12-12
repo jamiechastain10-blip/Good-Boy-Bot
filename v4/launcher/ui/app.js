@@ -1423,14 +1423,30 @@
                 if (!confirm(`${label}?\n\n${f.title}\n${f.detail}`)) return;
                 await run(e.target, 'fix', f.fix, (n, b) => n.last && (!b.last || n.last.at > b.last.at), 'Working on it…');
               }) }, (v.fixes.find((x) => x[0] === f.fix) || [])[1] || 'Fix') : null))) : h('p', { class: 'ok' }, '✅ Nothing to tidy. Your channels, roles and bot connections look good.')) : null);
-        const pick = (l) => h('button', { type: 'button', class: 'layout' + (sel.id === l.id ? ' on' : ''), 'aria-pressed': String(sel.id === l.id), onclick: () => { sel.id = l.id; draw(v); } },
-          h('b', {}, l.name), h('span', { class: 'muted small' }, l.about), h('span', { class: 'muted small' }, `${l.roles.length} roles · ${l.channels} channels`));
+        // the builder: a kind of server (searchable, in groups), then its size
+        const kinds = []; for (const l of v.layouts) if (!kinds.some((x) => x.kind === (l.kind || l.id))) kinds.push({ kind: l.kind || l.id, name: l.kind_name || l.name, group: l.group || 'Classic', about: l.about, sizes: v.layouts.filter((x) => (x.kind || x.id) === (l.kind || l.id)) });
+        const groups = ['All', ...new Set(kinds.map((x) => x.group))];
+        sel.group ??= 'All'; sel.find ??= ''; sel.size ??= 'standard';
+        const q = sel.find.trim().toLowerCase();
+        const shownKinds = kinds.filter((x) => (sel.group === 'All' || x.group === sel.group) && (!q || `${x.name} ${x.about} ${x.group}`.toLowerCase().includes(q)));
+        const kindNow = kinds.find((x) => x.kind === sel.kind);
+        if (kindNow) { const fit = kindNow.sizes.find((x) => x.size === sel.size) || kindNow.sizes.find((x) => x.size === 'standard') || kindNow.sizes[0]; sel.id = fit.id; } else sel.id = null;
+        const findBox = h('input', { type: 'search', placeholder: `Search ${kinds.length} kinds of server, like "minecraft" or "study"`, 'aria-label': 'Search layouts', value: sel.find, oninput: (e) => { sel.find = e.target.value; clearTimeout(sel.t); sel.t = setTimeout(() => { draw(v).then(() => { const b = box.querySelector('.layout-find'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }); }, 180); } });
+        findBox.classList.add('layout-find');
+        const groupChips = h('div', { class: 'chips filter-chips', role: 'group', 'aria-label': 'Kind of server' }, groups.map((g) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(sel.group === g), onclick: () => { sel.group = g; draw(v); } }, g)));
+        const pick = (x) => h('button', { type: 'button', class: 'layout' + (sel.kind === x.kind ? ' on' : ''), 'aria-pressed': String(sel.kind === x.kind), onclick: () => { sel.kind = x.kind; draw(v).then(() => box.querySelector('.layout-size, .tree')?.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'nearest' })); } },
+          h('b', {}, x.name), h('span', { class: 'muted small' }, x.about), h('span', { class: 'muted small' }, x.sizes.length > 1 ? `${x.group} · ${x.sizes.length} sizes` : x.group));
+        const sizePick = kindNow && kindNow.sizes.length > 1 ? h('div', { class: 'layout-size field' }, h('label', {}, 'Size', helpTip('Starter is a few channels to get going. Standard adds info, tickets and a staff area. Big adds events, giveaways, media, more voice rooms and a role for regulars. You can build a bigger size later and only the new parts are added.', 'Size')),
+          h('div', { class: 'segs', role: 'group', 'aria-label': 'Size' }, kindNow.sizes.map((x) => { const sz = (v.sizes || []).find((z) => z.id === x.size); return h('button', { class: 'seg', type: 'button', 'aria-pressed': String(sel.id === x.id), title: sz ? sz.about : '', onclick: () => { sel.size = x.size; draw(v); } }, `${sz ? sz.name : x.size} · ${x.channels} channels`); })),
+          h('p', { class: 'muted small' }, ((v.sizes || []).find((z) => z.id === (v.layouts.find((l) => l.id === sel.id) || {}).size) || {}).about || '')) : null;
         const chosen = v.layouts.find((l) => l.id === sel.id);
         const tree = chosen ? h('div', { class: 'tree' }, chosen.tree.map((c) => h('div', {}, h('b', {}, (c.private ? '🔒 ' : '') + c.name), h('ul', {}, c.channels.map((ch) => h('li', {}, (ch.voice ? '🔊 ' : '# ') + ch.name, ch.private ? ' 🔒' : ch.read_only ? ' (read only)' : ''))))),
           h('p', { class: 'muted small' }, `Roles: ${chosen.roles.join(', ')}. Turns on: ${chosen.modules.join(', ')}. Connects the welcome, log, ticket and suggestion channels, posts the rules and the ticket buttons.`)) : null;
         const build = h('div', { class: 'card' }, h('h2', {}, 'Build a layout'),
-          h('p', { class: 'muted small' }, 'Pick one, look at what it adds, then build. It only adds what is missing and never changes or deletes anything you already have. The bot needs Manage Roles and Manage Channels.'),
-          h('div', { class: 'layouts' }, v.layouts.map(pick)), tree,
+          h('p', { class: 'muted small' }, `${v.layouts.length} layouts. Pick the kind of server, then a size, look at what it adds, and build. It only adds what is missing and never changes or deletes anything you already have. The bot needs Manage Roles and Manage Channels.`),
+          h('div', { class: 'tools' }, findBox), groupChips,
+          shownKinds.length ? h('div', { class: 'layouts' }, shownKinds.map(pick)) : h('p', { class: 'muted' }, 'No kind of server matches. Try another word, or pick Community from Classic, which fits most servers.'),
+          sizePick, tree,
           chosen ? h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => {
             if (!confirm(`Build the ${chosen.name} layout? It adds the roles and channels this server is missing, and connects them to the bot.`)) return;
             await run(e.target, 'build', chosen.id, (n, b) => n.last && (!b.last || n.last.at > b.last.at), 'Building… this takes up to a minute.');

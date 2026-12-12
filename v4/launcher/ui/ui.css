@@ -635,3 +635,9 @@ details.fold > .card > h3{display:none}
 .cdot.c-blue,.seg.c-blue::before{background:#5865f2} .cdot.c-green,.seg.c-green::before{background:#3ba55d} .cdot.c-red,.seg.c-red::before{background:#ed4245} .seg.c-gray::before{background:#8b8f9e}
 .seg.dotc::before{content:"";width:9px;height:9px;border-radius:50%;margin-right:6px;display:inline-block}
 @media (max-width:640px){.kind{gap:8px}.kind .text{flex:1 1 60%}.panel-picks{grid-template-columns:1fr}}
+/* filter chips (layout builder) */
+.filter-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.filter-chips .chip{cursor:pointer;font:inherit;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:5px 12px;border-radius:999px}
+.filter-chips .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#111);border-color:transparent}
+.layout-size{margin-top:14px}
+.layout-find{width:100%}
