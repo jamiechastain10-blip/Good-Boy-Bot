@@ -2000,7 +2000,8 @@
     const text = (r.channels || []).filter((c) => c.kind !== 'category' && c.kind !== 'voice');
     const ch = h('select', { id: fieldId('ch') }, text.length ? text.map((c) => h('option', { value: c.id }, `# ${c.name}`)) : h('option', { value: '' }, 'Start the bot to pick a channel'));
     const title = h('input', { id: fieldId('title'), value: 'Need help?', maxlength: 200 });
-    const words = h('textarea', { id: fieldId('text'), rows: 3, maxlength: 1500 }, 'Press the button that fits your problem. A private channel opens for you and our staff.');
+    // empty: the bot's own words, which fit the panel style (one "Make a ticket" button, or a button for each kind)
+    const words = h('textarea', { id: fieldId('text'), rows: 3, maxlength: 1500, placeholder: 'Leave empty for the usual words, which match the menu or buttons below' });
     const pin = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: fieldId('pin'), checked: true });
     const preview = h('div', { class: 'dpreview' }, h('p', { class: 'muted small' }, 'Loading the preview…'));
     let timer = null;
@@ -2030,7 +2031,7 @@
     const md = (t) => {
       const esc = String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       return esc.split('\n').map((line) => {
-        let l = line.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(.+?)\*/g, '$1<i>$2</i>').replace(/&lt;#(\d+)&gt;/g, '<span class="dmention">#channel</span>').replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dmention">@role</span>').replace(/&lt;@!?(\d+)&gt;/g, '<span class="dmention">@member</span>').replace(/&lt;t:\d+:\w&gt;/g, '<span class="dmention">just now</span>');
+        let l = line.replace(/`([^`]+)`/g, '<code class="dcode">$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(.+?)\*/g, '$1<i>$2</i>').replace(/&lt;#(\d+)&gt;/g, '<span class="dmention">#channel</span>').replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dmention">@role</span>').replace(/&lt;@!?(\d+)&gt;/g, '<span class="dmention">@member</span>').replace(/&lt;t:\d+:\w&gt;/g, '<span class="dmention">just now</span>');
         if (l.startsWith('### ')) return `<div class="dh3">${l.slice(4)}</div>`;
         if (l.startsWith('-# ')) return `<div class="dsmall">${l.slice(3)}</div>`;
         return `<div>${l || '&nbsp;'}</div>`;

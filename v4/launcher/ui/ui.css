@@ -641,3 +641,10 @@ details.fold > .card > h3{display:none}
 .filter-chips .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#111);border-color:transparent}
 .layout-size{margin-top:14px}
 .layout-find{width:100%}
+/* panel previews: the form on top and the preview full width below, so button rows sit five to a row as in Discord */
+.panelcard{grid-template-columns:1fr}
+.dpreview{max-width:640px}
+.dpreview .drow{flex-wrap:wrap}
+.dpreview .dbtn{white-space:nowrap}
+.dcode{font-family:ui-monospace,Consolas,monospace;font-size:.85em;background:#2b2d31;border:1px solid #1e1f22;border-radius:4px;padding:1px 4px}
+@media (max-width:640px){.dpreview .drow{flex-wrap:wrap}}
