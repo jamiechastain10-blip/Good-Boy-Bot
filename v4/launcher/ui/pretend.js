@@ -30,6 +30,7 @@
       { id: 'counting', name: 'Counting', about: 'Counting channels and word chain, with records and top players. /counting. Needs Message Content.' },
       { id: 'fun', name: 'Fun', about: 'Magic 8-ball, dice, ship two members and conversation topics. /fun.' },
       { id: 'music', name: 'Music', about: 'A player with buttons in voice: a queue, repeat, shuffle, volume, playlists and lyrics. Audio file links and radio stations always work; YouTube and similar sites only once the bot\'s owner turns on media links. /music.' },
+      { id: 'games', name: 'Games', about: 'Slots, blackjack, coin flip, the arcade panel and mini games, played with coins. /games and /arcade.' },
     ],
     servers: [
       { id: '100000000000000001', name: 'Ghost Town', on: { critters: true, community: true, economy: true, moderation: true, 'member-management': true, roles: true, support: true, reminders: true, giveaways: true, tags: true, fun: true, music: true }, waiting: 10 },
@@ -39,6 +40,9 @@
   };
   if (q.has('one')) S.servers = S.servers.slice(0, 1); // a person with a single server
   S.tkMsgs = S.tkMsgs || {};
+  const KINDS = () => (S.kinds ||= { menu: true, most_own: 10, most_questions: 4, reasons: ['Spam or scams', 'Harassment or hate', 'NSFW content', 'Breaking server rules', 'Something else'],
+    kinds: [['scam', '🚨', 'Scam, phishing or hacked account', 'urgent', 'red'], ['safety', '🛡️', 'Harassment, threats or safety concern', 'urgent', 'red'], ['report', '📣', 'Report a member', 'high', 'blue'], ['appeal', '⚖️', 'Ban, mute or warning appeal', 'normal', 'gray'], ['bot', '🛠️', 'Problem with the bot or a channel', 'normal', 'gray'], ['access', '🔑', 'Role, verification or access help', 'normal', 'gray'], ['partner', '🤝', 'Partnership or business', 'low', 'gray'], ['other', '❓', 'Question or other', 'low', 'gray']]
+      .map(([id, emoji, label, urgency, color]) => ({ id, emoji, label, urgency, color, questions: [], about: '', on: true, own: false, report: id === 'report' || id === 'scam' || id === 'safety', appeal: id === 'appeal' })) });
   const LICENCE = () => S.licence ? { has_key: true, ok: true, error: null, expired: false, to: 'Kai', features: ['whitelabel'], ends: null, whitelabel: true } : { has_key: false };
   const TK = () => (S.tk ||= Array.from({ length: 57 }, (_, i) => { const kinds = ['report', 'help', 'appeal', 'partnership']; const k = kinds[i % 4]; const sev = k === 'report' ? (i % 8 === 0 ? 'urgent' : 'high') : k === 'partnership' ? 'low' : 'normal'; const names = ['kai', 'Rowan', 'Sam', 'pia', 'dex', 'ozzy', 'rue', 'Juno'];
     return { number: 57 - i, open: i < 3, channel: 'c' + i, opener: { id: '70000000000000000' + (i % 10), name: names[i % 8] }, about: k === 'report' ? { id: '9000000000000000' + (10 + i % 5), name: ['troublemaker', 'spambot42', 'RudeGuy'][i % 3] } : null,
@@ -343,9 +347,23 @@
     brand_custom: async () => { await wait(300); return null; },
     panel_preview: async ({ module, title, text }) => {
       const cats = [['🚨', 'Scam, phishing or hacked account', 4, true], ['🛡️', 'Harassment, threats or safety concern', 4, true], ['📣', 'Report a member', 1], ['⚖️', 'Ban, mute or warning appeal', 2], ['🛠️', 'Problem with the bot or a channel', 2], ['🔑', 'Role, verification or access help', 2], ['🤝', 'Partnership or business', 2], ['❓', 'Question or other', 2]];
+      if (module === 'games') return { components: [{ type: 17, accent_color: 0x57f287, components: [{ type: 10, content: '### 🕹️ Arcade\nPick a game. Each button opens a private popup just for you.\n🎰 **Slots** · jackpot pool 12,400\n🃏 **Blackjack** · pays 3 to 2\n🪙 **Coin flip** · call it right to double up\n-# Play money only. Coins cannot be bought or cashed out.' }, { type: 1, components: ['🎰 Slots', '🃏 Blackjack', '🪙 Coin flip', '🎣 Fishing', '🏓 Paddle Duel'].map((l) => ({ type: 2, style: 1, label: l.slice(3), emoji: { name: l.slice(0, 2) } })) }] }] };
       if (module === 'music') return { components: [{ type: 17, accent_color: 0xeb459e, components: [{ type: 10, content: '### 🎵 Music\nNothing is playing. Press **Add** or use `/music play` while you\'re in a voice channel.\n-# 🔊 70% · Repeat off · 0 in queue' }, { type: 1, components: ['⏮️ Back', '⏸️ Pause', '⏭️ Skip', '⏹️ Stop', '➕ Add'].map((l, k) => ({ type: 2, style: k === 1 ? 1 : k === 3 ? 4 : k === 4 ? 3 : 2, label: l.slice(3), emoji: { name: l.slice(0, 2) } })) }] }] };
       return { components: [{ type: 17, accent_color: 0x7b9dff, components: [{ type: 10, content: `### ${title || 'Need help?'}\n${text || ''}\n\n${cats.map((c) => `${c[0]} **${c[1]}**${c[3] ? ' *(urgent)*' : ''}`).join('\n')}` },
         ...[cats.slice(0, 5), cats.slice(5)].map((row) => ({ type: 1, components: row.map((c) => ({ type: 2, style: c[2], label: c[1], emoji: { name: c[0] } })) }))] }] };
+    },
+    ticket_kinds: async () => { await wait(120); return KINDS(); },
+    ticket_kinds_change: async ({ change: c }) => {
+      await wait(150); const v = KINDS(), i = v.kinds.findIndex((k) => k.id === c.id);
+      if (c.op === 'save') { const label = String(c.label || '').trim(); if (!label) throw new Error('Give the button a name.'); const qs = (c.questions || []).map((q) => q.trim()).filter(Boolean).slice(0, 4);
+        if (c.id) Object.assign(v.kinds[i], { label, emoji: c.emoji, color: c.color, questions: qs }); else { const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-'); if (v.kinds.some((k) => k.id === id)) throw new Error('There is already a button with that name.'); v.kinds.push({ id, label, emoji: c.emoji || '🎫', color: c.color, questions: qs, about: '', on: true, own: true, urgency: 'normal', report: false, appeal: false }); } }
+      if (c.op === 'toggle') { if (v.kinds[i].on && v.kinds.filter((k) => k.on).length <= 1) throw new Error('Keep at least one button on, or members cannot open tickets.'); v.kinds[i].on = !v.kinds[i].on; }
+      if (c.op === 'move') { const j = i + c.dir; if (j >= 0 && j < v.kinds.length) [v.kinds[i], v.kinds[j]] = [v.kinds[j], v.kinds[i]]; }
+      if (c.op === 'delete') { if (!v.kinds[i].own) throw new Error('Only buttons you added can be removed.'); v.kinds.splice(i, 1); }
+      if (c.op === 'reasons') v.reasons = c.list.map((x) => x.trim()).filter(Boolean).slice(0, 25);
+      if (c.op === 'menu') v.menu = c.menu;
+      if (c.op === 'reset') { S.kinds = null; const own = v.kinds.filter((k) => k.own); const fresh = KINDS(); fresh.kinds.push(...own); }
+      return KINDS();
     },
     post_panel: async ({ channel }) => { await wait(400); if (S.live.phase !== 'online') throw new Error('Start the bot first: it posts this in Discord.'); return null; },
     dashboard: async ({ guild }) => { await wait(150); return { members: 1284, wallets: 311, ranked: 902, richest: 48210, levels: LEVELS, supply: EC.supply, tickets: { open: 3, total: 57 }, cases: 41, recent_cases: CASES.slice(0, 6), boards: BOARDS(10) }; },
@@ -406,7 +424,7 @@
     boards: async ({ limit }) => { await wait(100); return BOARDS(limit || 10); },
     servers: () => S.servers.map((g) => ({ id: g.id, name: g.name, waiting: g.waiting, modules: S.modules.map((m) => Object.assign({ on: !!g.on[m.id], needs_setup: !!g.on[m.id] && ['moderation', 'support'].includes(m.id) && !S.values[g.id + m.id + 'logChannel'], commands: CMDS[m.id] || [] }, m)) })),
     module_set: ({ guild, module, on }) => { S.servers.find((g) => g.id === guild).on[module] = on; },
-    settings: ({ guild, module }) => ({ settings: DEFS[module].map((d) => Object.assign({ value: S.values[guild + module + d.key] ?? d.default, group: GROUP(module, d.key) }, d)), channels: S.live.phase === 'online' ? CHANNELS : [], roles: [] , off_channels: (S.off ||= {})[guild + module] || [], permissions: PERMS.permissions.filter((p) => p.group === module).map((p) => JSON.parse(JSON.stringify(p))) }),
+    settings: ({ guild, module }) => ({ settings: (DEFS[module] || []).map((d) => Object.assign({ value: S.values[guild + module + d.key] ?? d.default, group: GROUP(module, d.key) }, d)), channels: S.live.phase === 'online' ? CHANNELS : [], roles: [] , off_channels: (S.off ||= {})[guild + module] || [], permissions: PERMS.permissions.filter((p) => p.group === module).map((p) => JSON.parse(JSON.stringify(p))) }),
     off_channels_set: ({ guild, module, channels }) => { (S.off ||= {})[guild + module] = channels; return channels; },
     setting_set: ({ guild, module, key, value }) => { const d = DEFS[module].find((x) => x.key === key); if (d.kind === 'number') { const n = Number(value); if (!Number.isInteger(n) || n < d.min || n > d.max) throw `"${d.label}" must be a number between ${d.min} and ${d.max}.`; value = n; } S.values[guild + module + key] = value; return value; },
     activity: async ({ guild, sinceId }) => {

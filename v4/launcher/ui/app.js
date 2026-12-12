@@ -1368,14 +1368,28 @@
   function pagePanels() {
     return withServer('Panels', 'Every panel this server can publish from the dashboard', async (guild) => {
       const servers = await call('servers');
-      const server = servers.find((x) => x.id === guild);
-      const available = (server?.modules || []).filter((m) => PANELS[m.id]);
-      if (!available.length) return [h('div', { class: 'card empty' }, h('h2', {}, 'No panels available'), h('p', { class: 'muted' }, 'Turn on a module that provides a panel, such as Tickets, Music or Verification. Its panel will appear here.'))];
-      const results = await Promise.all(available.map(async (m) => {
+      const server = servers.find((x) => x.id === guild) || { id: guild, modules: [] };
+      const known = Object.keys(PANELS).map((id) => (server.modules || []).find((m) => m.id === id)).filter(Boolean);
+      if (!known.length) return [h('div', { class: 'card empty' }, h('h2', {}, 'No panels in this build'), h('p', { class: 'muted' }, 'This version of Good Boy has no modules with a panel.'))];
+      if (!known.some((m) => m.id === S.panelPick)) S.panelPick = (known.find((m) => m.on) || known[0]).id;
+      const slot = h('div', { class: 'stack' });
+      const pick = h('div', { class: 'panel-picks' });
+      const show = async () => {
+        const m = known.find((x) => x.id === S.panelPick);
+        pick.replaceChildren(...known.map((x) => h('button', { class: 'panel-pick', type: 'button', 'aria-pressed': String(x.id === S.panelPick), onclick: () => { S.panelPick = x.id; show(); } },
+          h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[x.id] ?? 9), 'aria-hidden': 'true' }, modIcon(x.id)),
+          h('span', { class: 'grow' }, h('strong', {}, PANELS[x.id].title), h('small', { class: 'muted' }, PANELS[x.id].short)), h('span', { class: 'mstatus' + (x.on ? ' is-on' : '') }, h('i'), x.on ? 'Ready' : 'Off'))));
+        if (!m.on) {
+          slot.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, PANELS[m.id].title), h('p', { class: 'muted' }, PANELS[m.id].about), h('p', { class: 'muted small' }, `Turn on ${m.name} to post it.`)), moduleSwitch(server, m, () => show()))));
+          return;
+        }
+        slot.replaceChildren(h('p', { class: 'muted' }, 'Loading…'));
         const settings = await call('settings', { guild, module: m.id });
-        return panelCard({ id: guild }, m, settings, '-' + m.id);
-      }));
-      return [h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Choose a channel, review the preview and publish each panel.'), ...results)];
+        slot.replaceChildren(panelCard({ id: guild }, m, settings, '-' + m.id), m.id === 'support' ? ticketKinds(guild) : null);
+        addHelps();
+      };
+      await show();
+      return [h('p', { class: 'muted' }, 'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons that members use in Discord.'), pick, slot];
     });
   }
   function pageSetup() {
@@ -1911,10 +1925,59 @@
   }
   // Panels people post from the dashboard: ticket buttons, the music player and verification.
   const PANELS = {
-    support: { title: 'Post the ticket panel', about: 'The buttons members press to open a ticket. Post it again after adding your own ticket types.', wording: true },
-    music: { title: 'Post the music player', about: 'The player with buttons. Posting it again moves it to the new channel.', wording: false },
-    'member-management': { title: 'Post the verification panel', about: 'Post the Verify me button after setting the verified role (and optional waiting role) in this module.', wording: false },
+    support: { name: 'Tickets', title: 'Ticket panel', short: 'Members open a private ticket with your staff', about: 'Members press a button, or pick from a menu, to open a private ticket with your staff. Set up the kinds of ticket below, and posted panels update by themselves.', wording: true },
+    'member-management': { name: 'Verification', title: 'Verification panel', short: 'New members verify to see the server', about: 'A Verify me button. New members press it to get the verified role and see the rest of the server. Set the verified role in Welcome first.', wording: false },
+    music: { name: 'Music', title: 'Music player', short: 'Play, skip, volume and queue buttons', about: 'A live player with buttons to play, pause, skip, change the volume and see the queue. It updates by itself while music plays. Posting it again moves it to the new channel.', wording: false },
+    games: { name: 'Arcade', title: 'Arcade panel', short: 'Slots, blackjack, fishing and mini games', about: 'Buttons for slots, blackjack, coin flip, fishing, Paddle Duel and every mini game that is on. Each button opens a private game just for the member who pressed it. Needs Economy on.', wording: false },
   };
+  /** The kinds of ticket this server offers: its own and the built-in ones, in order, each with its questions. */
+  function ticketKinds(guild) {
+    const box = h('div', { class: 'card kinds' }, h('p', { class: 'muted' }, 'Loading…'));
+    const COLORS = [['gray', 'Gray'], ['blue', 'Blue'], ['green', 'Green'], ['red', 'Red']];
+    let v = null, editing = null;
+    const change = async (c, done) => {
+      try { v = await call('ticket_kinds_change', { guild, change: c }); editing = null; paint(); document.dispatchEvent(new CustomEvent('gb-panel-changed', { detail: 'support' })); if (done) toast(done); }
+      catch (e) { toast(e.message || String(e), true); }
+    };
+    function form(k) {
+      const name = h('input', { value: k ? k.label : '', maxlength: 40, placeholder: 'Staff application', 'aria-label': 'Name' });
+      const emoji = h('input', { value: k ? k.emoji : '', maxlength: 8, class: 'emoji-box', placeholder: '🎫', 'aria-label': 'Emoji' });
+      let color = k ? k.color : 'gray';
+      const colors = h('div', { class: 'segs', role: 'group', 'aria-label': 'Button color' }, COLORS.map(([id, l]) => h('button', { class: `seg dotc c-${id}`, type: 'button', 'aria-pressed': String(color === id), onclick: (e) => { color = id; for (const b of colors.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, l)));
+      const qs = [0, 1, 2, 3].map((i) => h('input', { value: (k && k.questions[i]) || '', maxlength: 45, placeholder: ['What do you need help with?', 'When did it happen?', 'Anything else staff should know?', ''][i] || 'Another question', 'aria-label': `Question ${i + 1}` }));
+      const save = h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, () => change({ op: 'save', id: k ? k.id : '', label: name.value, emoji: emoji.value, color, questions: qs.map((q) => q.value) }, k ? 'Saved.' : `Added ${name.value.trim()}.`)) }, k ? 'Save' : 'Add it');
+      const f = h('div', { class: 'kind-form' },
+        h('div', { class: 'kind-row2' }, h('div', { class: 'field grow' }, h('label', {}, 'Name', helpTip('What the button or menu choice says, like "Staff application" or "Report a bug". Up to 40 letters.', 'Name')), name), h('div', { class: 'field' }, h('label', {}, 'Emoji'), emoji)),
+        h('div', { class: 'field' }, h('label', {}, 'Button color', helpTip('The color of its button when the panel shows buttons. Red stands out for urgent things.', 'Button color')), colors),
+        h('div', { class: 'field' }, h('label', {}, 'Questions in the form', helpTip('Up to 4 short questions the member answers before the ticket opens, so staff know what it is about. Leave empty for none.', 'Questions')), h('div', { class: 'stack tight' }, qs)),
+        h('div', { class: 'btns' }, save, h('button', { class: 'btn quiet', type: 'button', onclick: () => { editing = null; paint(); } }, 'Cancel')));
+      setTimeout(() => name.focus(), 0);
+      return f;
+    }
+    function paint() {
+      const own = v.kinds.filter((k) => k.own).length;
+      const rows = v.kinds.map((k, i) => editing === k.id ? h('div', { class: 'kind editing' }, form(k)) : h('div', { class: 'kind' + (k.on ? '' : ' off') },
+        h('div', { class: 'kind-move' }, h('button', { class: 'btn quiet small', type: 'button', disabled: i === 0, 'aria-label': `Move ${k.label} up`, onclick: () => change({ op: 'move', id: k.id, dir: -1 }) }, '↑'), h('button', { class: 'btn quiet small', type: 'button', disabled: i === v.kinds.length - 1, 'aria-label': `Move ${k.label} down`, onclick: () => change({ op: 'move', id: k.id, dir: 1 }) }, '↓')),
+        h('span', { class: 'kind-emoji', 'aria-hidden': 'true' }, k.emoji || '•'),
+        h('div', { class: 'grow text' }, h('b', {}, k.label, ' ', h('span', { class: `cdot c-${k.color}`, title: `${k.color} button` }), k.own ? h('span', { class: 'chip small' }, 'Yours') : null),
+          h('p', { class: 'muted small' }, [k.questions.length ? `${k.questions.length} question${k.questions.length === 1 ? '' : 's'}` : (k.report ? 'asks who and why' : k.appeal ? 'asks what to review' : 'no questions'), k.urgency !== 'normal' && k.urgency !== 'low' ? `${k.urgency} priority` : null].filter(Boolean).join(' · '))),
+        h('input', { type: 'checkbox', class: 'toggle', role: 'switch', checked: k.on, 'aria-label': `Show ${k.label}`, onchange: (e) => { e.target.disabled = true; change({ op: 'toggle', id: k.id }); } }),
+        h('button', { class: 'btn quiet small', type: 'button', onclick: () => { editing = k.id; paint(); } }, 'Edit'),
+        k.own ? (() => { const del = h('button', { class: 'btn danger small', type: 'button' }, 'Remove'); del.addEventListener('click', () => confirmInline(del, `Remove ${k.label}? Tickets already open stay open.`, 'Remove', () => change({ op: 'delete', id: k.id }, `Removed ${k.label}.`))); return del; })() : null));
+      const reasons = h('textarea', { rows: 5, maxlength: 2500, 'aria-label': 'Report reasons' }, v.reasons.join('\n'));
+      box.replaceChildren(
+        h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, 'Kinds of ticket'), h('p', { class: 'muted small' }, 'What members can open a ticket about in this server. Turn off what you do not need, add your own, and put them in order with the arrows.')),
+          h('div', { class: 'segs', role: 'group', 'aria-label': 'Panel style' }, [[true, 'Menu'], [false, 'Buttons']].map(([menu, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(v.menu === menu), title: menu ? 'One "Make a ticket" button that opens a menu of these' : 'A button for each of these on the panel', onclick: () => change({ op: 'menu', menu }) }, l)))),
+        h('div', { class: 'kinds-list' }, rows),
+        editing === 'new' ? h('div', { class: 'kind editing' }, form(null)) : h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', disabled: own >= v.most_own, onclick: () => { editing = 'new'; paint(); } }, own >= v.most_own ? `${v.most_own} of your own is the most` : 'Add a kind of ticket'),
+          (() => { const r = h('button', { class: 'btn quiet', type: 'button' }, 'Put back the defaults'); r.addEventListener('click', () => confirmInline(r, 'Put names, colors, order and switched-off kinds back to normal? Your own kinds stay.', 'Reset', () => change({ op: 'reset' }, 'Back to the defaults.'))); return r; })()),
+        h('details', { class: 'group' }, h('summary', {}, h('span', {}, 'Report reasons'), h('span', { class: 'small muted' }, `${v.reasons.length} reasons`)),
+          h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'When someone reports a member, they pick one of these. One per line, up to 25.'), reasons,
+            h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, () => change({ op: 'reasons', list: reasons.value.split('\n') }, 'Reasons saved.')) }, 'Save reasons')))));
+    }
+    call('ticket_kinds', { guild }).then((x) => { v = x; paint(); }).catch((e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))));
+    return box;
+  }
   function panelCard(g, m, r, suffix = '') {
     const p = PANELS[m.id];
     const fieldId = (name) => `panel-${name}${suffix}`;
@@ -1931,13 +1994,15 @@
     }, 200); };
     title.addEventListener('input', refresh); words.addEventListener('input', refresh);
     refresh();
+    // the ticket button editor changes what the panel shows
+    document.addEventListener('gb-panel-changed', function again(e) { if (!preview.isConnected) { document.removeEventListener('gb-panel-changed', again); return; } if (e.detail === m.id) refresh(); });
     const post = h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => {
       if (!ch.value) throw new Error('Start the bot, then pick a channel.');
       await call('post_panel', { guild: g.id, module: m.id, channel: ch.value, title: p.wording ? title.value : null, text: p.wording ? words.value : null, pin: pin.checked });
       toast(`Posted${pin.checked ? ' and pinned' : ''} in #${text.find((c) => c.id === ch.value)?.name || 'the channel'}.`);
     }) }, 'Post it');
     return h('div', { class: 'card panelcard' },
-      h('div', { class: 'stack' }, h('div', {}, h('h2', {}, p.title), h('p', { class: 'muted small' }, p.about)),
+      h('div', { class: 'stack' }, h('div', {}, h('h2', {}, `Post the ${p.title.toLowerCase()}`), h('p', { class: 'muted small' }, p.about)),
         h('div', { class: 'field' }, h('label', { for: fieldId('ch') }, 'Channel'), ch),
         ...(p.wording ? [h('div', { class: 'field' }, h('label', { for: fieldId('title') }, 'Title'), title), h('div', { class: 'field' }, h('label', { for: fieldId('text') }, 'Text'), words)] : []),
         h('label', { class: 'row pinrow', for: fieldId('pin') }, h('span', {}, h('strong', {}, 'Pin it in the channel'), h('span', { class: 'muted small' }, ' so it stays easy to find')), pin),

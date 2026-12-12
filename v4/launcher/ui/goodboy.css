@@ -420,3 +420,6 @@
 :root[data-look="goodboy"] .drawer-big b{font-family:var(--display);color:var(--accent);text-shadow:3px 3px 0 var(--navy)}
 :root[data-look="goodboy"] .pressable:hover{transform:translateY(-2px)}
 :root[data-look="goodboy"][data-motion="less"] .pressable:hover{transform:none}
+:root[data-look="goodboy"] .panel-pick{background:var(--panel);border:2px solid var(--navy);box-shadow:0 4px 0 var(--navy)}
+:root[data-look="goodboy"] .panel-pick[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 4px 0 var(--navy),0 0 0 2px var(--accent)}
+:root[data-look="goodboy"] .kind{background:var(--raised);border:2px solid var(--navy)}
