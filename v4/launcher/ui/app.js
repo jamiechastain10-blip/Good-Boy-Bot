@@ -321,6 +321,57 @@
       h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${colour ? `background:${colour}` : ''}` }) : null),
       h('b', {}, Number(count).toLocaleString()), h('span', { class: 'muted small' }, `${Math.round((count / all) * 100)}%`))));
   }
+  /**
+   * A details panel that slides in from the side when a number or chart is pressed: the number, a bigger chart, more
+   * facts, buttons to the pages that hold the rest, and the settings that change it, right there.
+   * `spec`: { title, value, under, chart, facts: [[label, value, under]], links: [[label, run]], guild, modules: [id] }
+   */
+  function details(spec) {
+    document.querySelector('.drawer-wrap')?.remove();
+    const back = document.activeElement;
+    const close = () => { wrap.classList.add('closing'); setTimeout(() => wrap.remove(), motionNow() === 'less' ? 0 : 220); document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input,textarea,select')) { e.preventDefault(); close(); } };
+    const body = h('div', { class: 'drawer-body' },
+      spec.value != null ? h('div', { class: 'drawer-big' }, h('b', {}, String(spec.value)), spec.under ? h('span', { class: 'muted' }, spec.under) : null) : null,
+      spec.chart ? h('div', { class: 'card drawer-chart' }, spec.chart) : null,
+      spec.facts && spec.facts.length ? h('div', { class: 'facts' }, spec.facts.map(([l, v, u, t]) => fact(l, v, u, t))) : null,
+      spec.links && spec.links.length ? h('div', { class: 'btns' }, spec.links.map(([l, run]) => h('button', { class: 'btn quiet', type: 'button', onclick: () => { close(); run(); } }, l))) : null);
+    const panel = h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': spec.title },
+      h('div', { class: 'drawer-head' }, h('h2', {}, spec.title), h('button', { class: 'btn quiet small drawer-x', type: 'button', 'aria-label': 'Close', onclick: close }, 'Close')), body);
+    const wrap = h('div', { class: 'drawer-wrap', onclick: (e) => { if (e.target === wrap) close(); } }, panel);
+    document.body.append(wrap);
+    document.addEventListener('keydown', onKey, true);
+    panel.querySelector('.drawer-x').focus();
+    // the settings that change this number, loaded after the panel shows
+    if (spec.guild && spec.modules && spec.modules.length) {
+      const slot = h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Loading settings…'));
+      body.append(h('h3', { class: 'section-title' }, 'Settings'), slot);
+      Promise.all([call('servers'), ...spec.modules.map((id) => call('settings', { guild: spec.guild, module: id }).catch(() => null))]).then(([servers, ...all]) => {
+        const g = (servers || []).find((x) => x.id === spec.guild) || { id: spec.guild, modules: [] };
+        slot.replaceChildren(...spec.modules.map((id, k) => {
+          const m = (g.modules || []).find((x) => x.id === id), r = all[k];
+          if (!m || !r) return null;
+          const shown = (spec.keys && spec.keys[id]) ? { ...r, settings: r.settings.filter((d) => spec.keys[id].includes(d.key)) } : r;
+          return h('div', { class: 'card drawer-mod' },
+            h('div', { class: 'row' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[id] ?? 9), 'aria-hidden': 'true' }, modIcon(id)), h('h3', { class: 'grow' }, m.name), modStatus(m), moduleSwitch(g, m)),
+            shown.settings.length ? grouped(spec.guild, id, shown) : h('p', { class: 'muted small' }, 'Nothing to set here.'),
+            h('button', { class: 'btn quiet small', type: 'button', onclick: () => { close(); S.guild = spec.guild; S.open = id; S.modTab = null; go('servers'); } }, `All ${m.name} settings`));
+        }).filter(Boolean));
+        if (!slot.children.length) slot.replaceChildren(h('p', { class: 'muted small' }, 'This build has no settings for this.'));
+        addHelps();
+      });
+    }
+    return wrap;
+  }
+  /** Makes a number, fact or chart open its details panel when pressed (click, Enter or Space). */
+  function pressable(el, spec) {
+    el.classList.add('pressable'); el.setAttribute('role', 'button'); el.tabIndex = 0;
+    el.setAttribute('aria-label', `${typeof spec === 'function' ? el.textContent.trim().slice(0, 60) : spec.title}: show details and settings`);
+    const open = () => details(typeof spec === 'function' ? spec() : spec);
+    el.addEventListener('click', (e) => { if (e.target.closest('button,a,input,select')) return; open(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    return el;
+  }
   /** One fact in a grid of facts: a small label, the number, and a line under it. */
   const fact = (label, value, under, tone) => h('div', { class: 'fact' }, h('span', { class: 'muted small' }, label), h('b', { class: tone || '' }, value), under ? h('small', { class: 'muted small' }, under) : null);
   const HOUR_WORD = (hr) => new Date(2000, 0, 1, hr).toLocaleTimeString([], { hour: 'numeric' });
@@ -430,6 +481,33 @@
         h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Messages each day'), h('span', { class: 'muted small' }, `${(thisWeek + lastWeek).toLocaleString()} in 14 days`)), barChart(dayBits, 'Messages each day, last 14 days', [`${dayBits.length - 1} days ago`, 'Today'])),
         h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'When people talk'), h('span', { class: 'muted small' }, 'Messages an hour, on average')),
           barChart(rh.hours.map((v, i) => ({ value: v || 0, tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()} messages`}`, colour: i === bestHour ? 'var(--good)' : null })), 'Messages by hour of the day', [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)])));
+      // every number, fact and chart opens its details and the settings behind it
+      const dayTip = (i, all) => (i === all.length - 1 ? 'Today' : new Date(Date.now() - (all.length - 1 - i) * 864e5).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }));
+      const big = (key, how, label, unit, colour) => { const bits = series(key, how).map((v, i, all) => ({ value: v || 0, tip: `${dayTip(i, all)}: ${v == null ? 'not counted' : `${v.toLocaleString()} ${unit}`}` })); return [h('h3', {}, label), barChart(bits, label, [`${Math.max(0, bits.length - 1)} days ago`, 'Today'], colour)]; };
+      const hoursChart = () => [h('h3', {}, 'Messages by hour of the day'), barChart(rh.hours.map((v, i) => ({ value: v || 0, tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()}`}`, colour: i === bestHour ? 'var(--good)' : null })), 'Messages by hour of the day', [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)])];
+      const daysChart = () => [h('h3', {}, 'Messages by day of the week'), barChart(rh.days.map((v, i) => ({ value: v || 0, tip: `${DAY_WORD(i)}: ${v == null ? 'needs a whole day' : `about ${Math.round(v).toLocaleString()}`}`, colour: i === bestDay ? 'var(--good)' : null })), 'Messages by day of the week', [DAY_WORD(0).slice(0, 3), DAY_WORD(6).slice(0, 3)])];
+      const avgDay = perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length) : null;
+      const SPEC = {
+        members: () => ({ title: 'Members', value: members == null ? '—' : members.toLocaleString(), under: 'in the server now', chart: big('members', 'last', 'Members each day', 'members'), guild, modules: ['member-management'],
+          facts: [['This week', grew == null ? '—' : signed(grew), grew == null ? 'collecting' : 'joined minus left', grew > 0 ? 'good' : grew < 0 ? 'bad' : ''], ['Messages a member, this week', members ? (thisWeek / members).toFixed(1) : '—', 'all messages divided by members']],
+          links: [['Members page', () => go('server')], ['Who left', () => go('leavers')], ['Quiet members', () => go('inactive')]] }),
+        voice: () => ({ title: 'Voice', value: String(p.now.voice ?? 0), under: 'in voice right now', chart: big('voice', 'max', 'Most in voice each day', 'at once', 'var(--sky, var(--accent))'), guild, modules: ['voice', 'tempvoice'],
+          facts: [['Most at once', rh.peakVoice.n.toLocaleString(), rh.peakVoice.at ? new Date(rh.peakVoice.at).toLocaleString([], { weekday: 'short', hour: 'numeric' }) : 'nobody yet']], links: [['Music player', () => go('music')]] }),
+        messages: () => ({ title: 'Messages', value: (today ?? 0).toLocaleString(), under: 'today so far', chart: big('messages', 'sum', 'Messages each day', 'messages'), guild, modules: ['community', 'deadchat'],
+          facts: [['This week', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)], ['A day, on average', avgDay == null ? '—' : avgDay.toLocaleString(), perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting'], ['Busiest hour', bestHour < 0 ? '—' : HOUR_WORD(bestHour)], ['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay)]],
+          links: [['Members page', () => go('server')]] }),
+        rhythm: () => ({ title: 'When people talk', value: bestHour < 0 ? null : HOUR_WORD(bestHour), under: bestHour < 0 ? null : 'is the busiest hour', chart: [...hoursChart(), ...daysChart()], guild, modules: ['deadchat'],
+          facts: [['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay), bestDay < 0 ? 'needs a whole day first' : `about ${Math.round(rh.days[bestDay]).toLocaleString()} messages`]] }),
+        modules: () => ({ title: 'Modules', value: `${on.length} of ${(g.modules || []).length}`, under: 'turned on', facts: (g.modules || []).filter((m) => m.needs_setup).map((m) => [m.name, 'Needs setup', 'a setting it needs is empty', 'bad']), links: [['Open modules', () => go('servers')]] }),
+        moderation: () => ({ title: 'Moderation', value: cst ? cst[0].toLocaleString() : '—', under: 'cases today', guild, modules: ['moderation'], keys: null,
+          facts: cst ? [['This week', cst[1].toLocaleString()], ['In all', cs.total.toLocaleString()]] : [], links: [['Moderation page', () => go('cases')], ['AutoMod', () => go('automod')]] }),
+        tickets: () => ({ title: 'Tickets', value: open.length.toLocaleString(), under: 'open now', guild, modules: ['support'],
+          facts: [['Nobody has claimed', waiting.length.toLocaleString(), null, waiting.length ? 'bad' : ''], ['Oldest waiting', oldest ? ago(oldest.opened_at) : '—']], links: [['Tickets page', () => go('tickets')], ['Ticket panel', () => go('panels')]] }),
+        uptime: () => ({ title: 'The bot', value: p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—', under: 'online for', links: [['Check-up', () => go(window.GB.web ? 'home' : 'checkup')], ['Logs', () => go('activity')], ['Settings', () => go('bot')]] }),
+      };
+      [SPEC.members, SPEC.voice, SPEC.messages, SPEC.modules].forEach((sp, i) => pressable(numbers.children[i], sp));
+      [SPEC.messages, SPEC.messages, SPEC.members, SPEC.voice, SPEC.rhythm, SPEC.rhythm, SPEC.moderation, SPEC.tickets, SPEC.uptime].forEach((sp, i) => { const el = facts.querySelector('.facts').children[i]; if (el) pressable(el, sp); });
+      pressable(charts.children[0], SPEC.messages); pressable(charts.children[1], SPEC.rhythm);
       return [numbers, facts, charts,
         h('div', { class: 'home-grid' },
           h('div', { class: 'home-col' }, h('div', { class: 'card' }, h('h3', {}, 'Needs attention'), list), h('div', { class: 'card' }, h('h3', {}, 'Your tools'), tools)),
@@ -499,6 +577,12 @@
   }
   const when = (ms) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   /** The server picker both data pages share. Calls `then(guildId)` once a server is chosen. */
+  /** Members, quiet members and who left are one page with three tabs (they were three menus that repeated each other). */
+  const MEMBER_TABS = [['server', 'Overview'], ['inactive', 'Quiet members'], ['leavers', 'Who left']];
+  const NAV_AS = { inactive: 'server', leavers: 'server' };
+  function memberTabs() {
+    return h('div', { class: 'seg modtabs member-tabs', role: 'tablist', 'aria-label': 'Members' }, MEMBER_TABS.map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.page === id), onclick: () => { if (S.page !== id) go(id); } }, label)));
+  }
   function withServer(title, sub, then) {
     const body = h('div', { class: 'stack big' }, h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, sub)), h('p', { class: 'muted' }, 'Loading…'));
     (async () => {
@@ -510,7 +594,7 @@
       const picker = servers.length > 1 ? h('div', { class: 'field slim' }, h('label', { for: 'dguild' }, 'Server'), h('select', { id: 'dguild', onchange: (e) => { S.guild = e.target.value; draw(); } }, servers.map((x) => h('option', { value: x.id, selected: x.id === g.id }, x.name)))) : null;
       const inner = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
       // with a single server there is no picker (an empty one printed the word "null" on every page)
-      body.replaceChildren(...[h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, g.name + ' · ' + sub)), picker, inner].filter(Boolean));
+      body.replaceChildren(...[h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, g.name + ' · ' + sub)), picker, MEMBER_TABS.some(([id]) => id === S.page) ? memberTabs() : null, inner].filter(Boolean));
       try { inner.replaceChildren(...(await then(g.id)).filter(Boolean)); } catch (e) { inner.replaceChildren(h('p', { class: 'msg bad' }, e.message)); }
     })();
     return [body];
@@ -960,9 +1044,11 @@
   const WHY = { never: 'Never sent a message', quiet: 'Gone quiet', unverified: 'Never got past verification' };
   function pageInactive() {
     S.inShow = S.inShow || 'all'; S.inFind = S.inFind || ''; S.inPick = S.inPick || new Set();
-    return withServer('Inactive members', 'Find who has gone quiet and clean up in a few clicks', async (guild) => {
+    return withServer('Members', 'Find who has gone quiet and clean up in a few clicks', async (guild) => {
       const box = h('div', { class: 'stack big' });
-      let v = await call('inactive_view', { guild });
+      const [first, pulse] = await Promise.all([call('inactive_view', { guild }), call('pulse', { guild }).catch(() => null)]);
+      let v = first;
+      const everyone = pulse ? pulse.now.members ?? [...pulse.members].reverse().find((x) => x != null) : null;
       await learn(guild, v.keeps.map((k) => k.id));
       const reload = async () => { v = await call('inactive_view', { guild }); await learn(guild, v.keeps.map((k) => k.id)); paint(); };
       const rule = (label, value) => h('span', { class: 'chip' }, h('b', {}, value), ' ', label);
@@ -986,7 +1072,21 @@
         const snap = v.snapshot, list = rows();
         const picked = list.filter((r) => S.inPick.has(r.id) && r.kickable);
         const t = snap ? snap.tiers : null;
-        const tile = (n, l) => h('div', { class: 'stat' }, h('b', {}, Number(n).toLocaleString()), h('span', {}, l));
+        const tile = (n, l, show) => { const el = h('div', { class: 'stat' }, h('b', {}, Number(n).toLocaleString()), h('span', {}, l)); if (show) { el.classList.add('pressable'); el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Show them in the list'; const pick = () => { S.inShow = show; paint(); box.querySelector('.inlist')?.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'start' }); }; el.onclick = pick; el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }; } return el; };
+        // how long each listed member has been quiet, from their last activity
+        const quietFor = (r) => (r.why === 'never' || !r.last ? null : Math.floor((Date.now() - Date.parse(r.last)) / 864e5));
+        const bands = snap ? [['Never spoke', snap.rows.filter((r) => r.why === 'never').length, 'var(--bad, #ff6b7d)'], ['Unverified', snap.rows.filter((r) => r.why === 'unverified').length, 'var(--warn, #f3b94a)'],
+          ...[[0, 59, `Under 60 days`], [60, 89, '60 to 89 days'], [90, 179, '90 to 179 days'], [180, 1e9, '180 days or more']].map(([a, b, l]) => [l, snap.rows.filter((r) => r.why === 'quiet' && quietFor(r) != null && quietFor(r) >= a && quietFor(r) <= b).length])] : [];
+        const kickable = snap ? snap.rows.filter((r) => r.kickable).length : 0;
+        const talkers = snap ? snap.rows.filter((r) => r.total > 0) : [];
+        const insight = snap ? h('div', { class: 'two' },
+          h('div', { class: 'card' }, h('h3', {}, 'How long they have been quiet'), spread(bands.filter((b) => b[1] > 0), 'members')),
+          h('div', { class: 'card' }, h('h3', {}, 'The bigger picture'), h('div', { class: 'facts' },
+            fact('Share of the server', everyone ? `${Math.round((snap.rows.length / everyone) * 100)}%` : '—', everyone ? `${snap.rows.length.toLocaleString()} of ${everyone.toLocaleString()} members` : null),
+            fact('The bot can remove', kickable.toLocaleString(), kickable < snap.rows.length ? `${(snap.rows.length - kickable).toLocaleString()} have a role above the bot` : 'all of them'),
+            fact('Used to talk', talkers.length.toLocaleString(), talkers.length ? `${talkers.reduce((a, r) => a + r.total, 0).toLocaleString()} messages between them` : 'nobody listed ever spoke'),
+            fact('Kept on purpose', v.keeps.length.toLocaleString(), 'never listed'),
+            fact('Removed so far', v.log.reduce((a, e) => a + e.count, 0).toLocaleString(), v.log.length ? `last ${when(v.log[0].at)}` : 'nobody yet')))) : null;
         const tabs = h('div', { class: 'segs', role: 'group', 'aria-label': 'Show' }, [['all', 'Everyone'], ['never', 'Never spoke'], ['once', 'Went quiet'], ['unverified', 'Unverified']].map(([k, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(S.inShow === k), onclick: () => { S.inShow = k; paint(); } }, l)));
         const kick = h('button', { class: 'btn danger', type: 'button', disabled: picked.length === 0 }, picked.length ? `Remove ${picked.length} selected` : 'Remove selected');
         kick.addEventListener('click', () => {
@@ -1000,8 +1100,9 @@
               v.rules.unverifiedDays ? rule('days behind the verification gate', v.rules.unverifiedDays) : null, rule('we-miss-you message', v.rules.warn ? 'on' : 'off'), rule('removal by itself', v.rules.auto === 'kick' ? `on, up to ${v.rules.autoMax}` : 'off'))),
           h('div', { class: 'card' }, h('div', { class: 'tools' }, h('label', { class: 'muted' }, 'Quiet for '), days, h('span', { class: 'muted' }, 'days'), scan),
             snap ? h('p', { class: 'muted small' }, `Last scan ${when(snap.at)} · looking back ${snap.days} days${snap.short ? ` · ⚠ activity has only been tracked for ${snap.covered} days, so "never spoke" may just mean before tracking began` : ''}`) : h('p', { class: 'muted' }, 'Nothing scanned yet. The bot must be running, because the member list comes from Discord.')),
-          t ? h('div', { class: 'stats' }, tile(t.all, 'Listed'), tile(t.d60, 'Quiet 60+ days'), tile(t.d90, 'Quiet 90+ days'), tile(t.never, 'Never sent a message'), t.unverified ? tile(t.unverified, 'Still unverified') : null) : null,
-          snap ? h('div', { class: 'card' },
+          t ? h('div', { class: 'stats' }, tile(t.all, 'Listed', 'all'), tile(t.d60, 'Quiet 60+ days'), tile(t.d90, 'Quiet 90+ days'), tile(t.never, 'Never sent a message', 'never'), t.unverified ? tile(t.unverified, 'Still unverified', 'unverified') : null) : null,
+          insight,
+          snap ? h('div', { class: 'card inlist' },
             h('div', { class: 'tools' }, h('input', { type: 'search', placeholder: 'Search by name or ID', 'aria-label': 'Search', value: S.inFind, oninput: (e) => { S.inFind = e.target.value; clearTimeout(S.inT); S.inT = setTimeout(paint, 200); } }), tabs),
             h('div', { class: 'btns' },
               h('button', { class: 'btn quiet', type: 'button', onclick: () => { for (const r of list) if (r.kickable) S.inPick.add(r.id); paint(); } }, `Select all ${list.filter((r) => r.kickable).length}`),
@@ -1177,7 +1278,7 @@
   const HOW = { left: 'Left', kicked: 'Kicked', banned: 'Banned' };
   function pageLeavers() {
     S.lvDays = S.lvDays || 30; S.lvFind = S.lvFind || ''; S.lvHow = S.lvHow || 'all'; S.lvFlag = !!S.lvFlag;
-    return withServer('Leavers', 'Who left, how, and anything that stood out', async (guild) => {
+    return withServer('Members', 'Who left, how, and anything that stood out', async (guild) => {
       const box = h('div', { class: 'stack big' });
       let r = await call('leavers', { guild, days: S.lvDays, q: S.lvFind });
       await learn(guild, r.leavers.map((l) => l.by));
@@ -1746,8 +1847,9 @@
     roles: 6, tags: 6, messages: 6, engagement: 6, botnews: 6,
     music: 7, voice: 7, tempvoice: 7,
     integrations: 8, clips: 8,
-    reminders: 9, utility: 9, backup: 9 };
-  const MOD_ICON = { moderation: '🛡️', support: '🎫', modmail: '📬', altwatch: '🕵️', community: '⭐', 'member-management': '👋', invites: '🔗', deadchat: '💬', stats: '📊', achievements: '🏆', economy: '🪙', fun: '🎲', games: '🎮', critters: '🐾', counting: '🔢', roleplay: '🤗', giveaways: '🎉', eclipseid: '🪪', family: '👪', plural: '🧩', partyfinder: '🧭', quotes: '❝', timezones: '🕒', roles: '🏷️', tags: '📝', messages: '📣', engagement: '🗳️', botnews: '📰', music: '🎵', voice: '🗣️', tempvoice: '🔊', integrations: '🔌', clips: '🎬', reminders: '⏰', utility: '🧰', backup: '💾' };
+    reminders: 9, utility: 9, backup: 9, gallery: 5, logs: 0 };
+  /** A module's own drawn badge (icons.js), or its old symbol if that file did not load. */
+  const modIcon = (id) => (window.GBIcons ? window.GBIcons.badge(id) : '◆');
   const TAB_OF = (kind) => (kind === 'channel' || kind === 'category' || kind === 'role' ? 'setup' : kind === 'toggle' || kind === 'select' || kind === 'colour' ? 'settings' : 'advanced');
   function modStatus(m) {
     if (m.needs_setup) return h('span', { class: 'mstatus warn' }, h('i'), 'Needs setup');
@@ -1794,7 +1896,7 @@
       const groups = MOD_CATS.map((c, ci) => [c, shown.filter((m) => (MOD_CAT[m.id] ?? 9) === ci)]).filter(([, ms]) => ms.length);
       list.replaceChildren(...(groups.length ? groups.flatMap(([c, ms]) => [h('h3', { class: 'section-title' }, c), h('div', { class: 'tiles' }, ms.map((m) =>
         h('div', { class: 'tile', role: 'button', tabindex: '0', onclick: () => { S.open = m.id; S.modTab = null; draw(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = m.id; S.modTab = null; draw(); } } },
-          h('div', { class: 'ttop' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'), h('strong', {}, m.name)),
+          h('div', { class: 'ttop' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)), h('strong', {}, m.name)),
           h('p', { class: 'tdesc' }, m.about),
           h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)))))]) : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]));
     }
@@ -2097,7 +2199,7 @@
   function modulePage(g, m) {
     const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     const bar = h('div', { class: 'seg modtabs', role: 'tablist' });
-    const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'),
+    const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)),
       h('div', { class: 'grow' }, h('h1', {}, m.name), h('p', { class: 'muted' }, m.about)), modStatus(m), moduleSwitch(g, m, () => draw()));
     call('settings', { guild: g.id, module: m.id }).then((r) => {
       const tabs = [['setup', 'Setup'], ...(PANELS[m.id] ? [['panels', 'Panels']] : []), ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
@@ -2471,14 +2573,14 @@
   }
 
   // the same names and order as the Good Boy version 3 dashboard, so nobody has to learn a new map
-  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
+  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Quiet members', pageInactive, ''], leavers: ['Who left', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
     access: ['Access', () => window.GBAccess.page(accessKit()), 'Bot'], support: ['Support', () => window.GBAccess.supportPage(accessKit()), 'Bot'] };
   // what the Access and Support pages (access.js) use from here
   const accessKit = () => ({ h, call, toast, busy, bot: (what) => window.GBApp.bot(what) });
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'inactive', 'leavers', 'tickets', 'rolemenus', 'images']],
+    ['People', ['server', 'tickets', 'rolemenus', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Fun', ['arcade', 'fishing', 'music']],
@@ -2488,7 +2590,7 @@
   function navMenu(pages) {
     let kept = {}; try { kept = JSON.parse(localStorage.getItem('gb-nav') || '{}'); } catch { /* the choice is only a convenience */ }
     const known = SECTIONS.flatMap(([, ids]) => ids);
-    const button = (id) => h('button', { class: 'nav', type: 'button', 'data-page': id, 'aria-current': id === S.page ? 'page' : null, onclick: () => go(id) }, icon(id), PAGES[id][0]);
+    const button = (id) => h('button', { class: 'nav', type: 'button', 'data-page': id, 'aria-current': id === (NAV_AS[S.page] || S.page) ? 'page' : null, onclick: () => go(id) }, icon(id), PAGES[id][0]);
     const out = [];
     for (const [name, ids] of SECTIONS) {
       const shown = ids.filter((id) => pages.includes(id) && PAGES[id]);
@@ -2505,7 +2607,7 @@
       out.push(head, h('div', { class: 'navsub', hidden: !open }, shown.map(button)));
     }
     // pages that are in no section still get a place
-    const rest = pages.filter((id) => PAGES[id] && !known.includes(id));
+    const rest = pages.filter((id) => PAGES[id] && !known.includes(id) && !NAV_AS[id]);
     if (rest.length) out.push(...rest.map(button));
     return out;
   }

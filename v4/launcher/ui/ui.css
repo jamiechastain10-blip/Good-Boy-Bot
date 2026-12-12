@@ -572,3 +572,38 @@ details.fold > .card > h3{display:none}
 [aria-invalid]{border-color:var(--bad)!important}
 :root[data-look="pixel"] .qhelp{border-radius:0;border:2px solid var(--dark);font-family:var(--display);font-size:8px}
 :root[data-look="pixel"] .qpop,:root[data-look="pixel"] .token{border-radius:0;border:3px solid var(--dark);font-size:19px}
+
+/* ---- module badges (icons.js): filled part in the category color, outline in the text color */
+.ticon{--ti:var(--accent)}
+.ticon[data-cat="0"]{--ti:#ff6b7d} .ticon[data-cat="1"]{--ti:#f3b94a} .ticon[data-cat="2"]{--ti:#3fd08f} .ticon[data-cat="3"]{--ti:#7b9dff} .ticon[data-cat="4"]{--ti:#c47bff}
+.ticon[data-cat="5"]{--ti:#78c8e6} .ticon[data-cat="6"]{--ti:#ff965a} .ticon[data-cat="7"]{--ti:#6edcc8} .ticon[data-cat="8"]{--ti:#f078c8} .ticon[data-cat="9"]{--ti:#aaafbe}
+.gbi{width:24px;height:24px;display:block;overflow:visible}
+.ticon.big .gbi{width:34px;height:34px}
+.gbi-fill{fill:var(--ti);opacity:.9}
+.gbi-line{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- numbers and charts that open a details panel */
+.pressable{cursor:pointer;position:relative;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease}
+.pressable:hover{background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pressable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pressable::after{content:"";position:absolute;top:10px;right:10px;width:7px;height:7px;border-top:2px solid var(--ink-3);border-right:2px solid var(--ink-3);transform:rotate(45deg);opacity:.0;transition:opacity .15s}
+.pressable:hover::after,.pressable:focus-visible::after{opacity:.9}
+.drawer-wrap{position:fixed;inset:0;z-index:60;background:rgba(5,4,18,.55);display:flex;justify-content:flex-end;animation:drawer-fade .2s ease both}
+.drawer{width:min(560px,100%);height:100%;overflow:auto;background:var(--bg);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.35);padding:18px 20px 32px;display:flex;flex-direction:column;gap:14px;animation:drawer-in .26s cubic-bezier(.2,.9,.25,1.1) both}
+.drawer-head{display:flex;align-items:center;gap:12px;position:sticky;top:-18px;background:var(--bg);padding:6px 0;z-index:1}
+.drawer-head h2{flex:1;margin:0}
+.drawer-body{display:flex;flex-direction:column;gap:14px}
+.drawer-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.drawer-big b{font-size:44px;line-height:1}
+.drawer-chart .modchart{height:150px}
+.drawer-chart h3{margin:0 0 8px}
+.drawer-chart h3:not(:first-child){margin-top:16px}
+.drawer-mod .row{align-items:center;gap:10px;margin-bottom:8px}
+.drawer-mod h3{margin:0}
+.drawer-wrap.closing{animation:drawer-fade .2s ease reverse both}
+.drawer-wrap.closing .drawer{animation:drawer-in .2s ease reverse both}
+@keyframes drawer-fade{from{opacity:0}}
+@keyframes drawer-in{from{transform:translateX(40px);opacity:0}}
+@media (max-width:640px){.drawer{width:100%;border-left:0;padding:14px 14px 90px}.drawer-big b{font-size:36px}}
+@media (prefers-reduced-motion:reduce){.drawer,.drawer-wrap{animation:none!important}}
+:root[data-motion="less"] .drawer,:root[data-motion="less"] .drawer-wrap{animation:none!important}

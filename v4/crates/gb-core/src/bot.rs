@@ -834,6 +834,10 @@ impl Bot {
     pub fn restart_notice(&self, guild: &str, minutes: u64) -> Vec<Action> {
         self.botnews(guild).restart_notice(minutes)
     }
+    /// The ticket buttons for the dashboard's editor (see `Tickets::kinds_view`).
+    pub fn ticket_kinds(&self, guild: &str) -> serde_json::Value { self.tickets(guild).kinds_view() }
+    /// One change from the dashboard's ticket button editor; gives the edits that redraw posted panels.
+    pub fn ticket_kinds_change(&self, guild: &str, change: &serde_json::Value) -> Result<Vec<Action>, String> { self.tickets(guild).kinds_change(change) }
     /// Every ticket for the dashboard's list (see `Tickets::launcher_rows`).
     pub fn ticket_rows(&self, guild: &str) -> Vec<serde_json::Value> {
         self.tickets(guild).launcher_rows()
@@ -1524,6 +1528,10 @@ impl Bot {
                 args.insert("channel".to_string(), channel.to_string());
                 let ev = CommandEvent { guild: guild.into(), place: Place::channel(channel), member: admin, name: "verify".into(), sub: Some("panel".into()), args, at_ms: now, from_form: true, ..Default::default() };
                 self.members(guild, "").command(&ev, &mut |lo, hi| lo.max(hi))
+            }
+            m if m == crate::casino::MODULE => {
+                if !self.on(guild, money::MODULE) { return Err("The arcade needs the Economy module. Turn it on first.".into()); }
+                vec![Action::Reply { card: Card::new(Area::Games).line("Posted.") }, Action::Send { channel: channel.into(), card: self.games(guild).arcade_panel(), ping: Vec::new(), roles: Vec::new() }]
             }
             _ => return Err("This module has no panel to post.".into()),
         };
